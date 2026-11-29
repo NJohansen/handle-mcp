@@ -18,3 +18,4 @@ The other choices were worse:
 - Two processes that save at the same moment can leave the pieces of the loser behind. They are encrypted, and nothing points at them.
 - A save that fails is caught whatever its type. `login` says so in Danish and names `--from-env`; the server logs a warning and continues.
 - An older handle-mcp cannot read a split login. It asks for a new login.
+- On Linux, Secret Service can wait for ever on an unlock prompt nobody sees (a Raspberry Pi with no screen, #195). There a keychain call gets 30 seconds. After that it fails like a missing keychain: `login` names `--from-env`, and the server goes on to the login file. The process does not ask the keychain again. macOS and Windows show their own prompt, which is never cut short.
