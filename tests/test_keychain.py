@@ -1,8 +1,10 @@
 """A login of any length fits the keychain: Windows holds 2560 bytes per entry (#151)."""
 
+import io
 import json
 import os
 import sys
+import threading
 
 import keyring
 import pytest
@@ -95,7 +97,7 @@ def test_login_says_so_when_the_keychain_refuses(broken_write, monkeypatch, caps
     from tests.test_cli import CheckingStore
 
     monkeypatch.setattr(registry, "STORES", {"fake": CheckingStore})
-    monkeypatch.setattr("sys.stdin", __import__("io").StringIO("a@example.com\n"))
+    monkeypatch.setattr("sys.stdin", io.StringIO("a@example.com\n"))
     monkeypatch.setattr(cli.getpass, "getpass", lambda _prompt: "rigtig")
     assert cli.run(["login", "fake"]) == 1
     err = capsys.readouterr().err
@@ -161,7 +163,7 @@ def test_windows_credential_manager_takes_a_long_login():
 @pytest.fixture
 def silent_keychain(memory_keychain, monkeypatch):
     """Secret Service on a box with no screen: every call waits for a prompt nobody sees (#195)."""
-    released = __import__("threading").Event()
+    released = threading.Event()
 
     def wait(*_args):
         released.wait()
@@ -194,7 +196,7 @@ def test_login_says_so_when_the_keychain_does_not_answer(silent_keychain, monkey
     from tests.test_cli import CheckingStore
 
     monkeypatch.setattr(registry, "STORES", {"fake": CheckingStore})
-    monkeypatch.setattr("sys.stdin", __import__("io").StringIO("a@example.com\n"))
+    monkeypatch.setattr("sys.stdin", io.StringIO("a@example.com\n"))
     monkeypatch.setattr(cli.getpass, "getpass", lambda _prompt: "rigtig")
     assert cli.run(["login", "fake"]) == 1
     err = capsys.readouterr().err
@@ -206,3 +208,8 @@ def test_off_linux_the_os_prompt_is_never_cut_short(memory_keychain, monkeypatch
     monkeypatch.setattr(_keychain, "WAIT", 0)
     registry.keychain_set("fake", "a@example.com", SHORT)
     assert registry.keychain_get("fake") == {"email": "a@example.com", "session": SHORT}
+
+
+def test_logout_says_so_when_the_keychain_does_not_answer(silent_keychain, capsys):
+    assert cli.run(["logout", "fake"]) == 1
+    assert "Ingen nøglering på denne maskine" in capsys.readouterr().err
