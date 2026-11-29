@@ -14,7 +14,7 @@
 <picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/platforms-macOS_%7C_Windows_%7C_Linux-blue.svg?mode=dark"><img src="https://shieldcn.dev/badge/platforms-macOS_%7C_Windows_%7C_Linux-blue.svg?mode=light" alt="macOS, Windows, Linux"></picture>
 
 **Let your AI agent shop at [nemlig.com](https://www.nemlig.com), [BilkaToGo](https://www.bilkatogo.dk) and [REMA 1000](https://shop.rema1000.dk).**<br>
-An MCP server for Claude, Grok or Codex. It reads the offers, plans the week on your budget and fills the cheapest cart. You pay.
+An MCP server for Claude, ChatGPT, Grok, Codex or any other agent. It reads the offers, plans the week on your budget and fills the cheapest cart. You pay.
 
 **[Install →](#install)** · [handlemcp.dk](https://handlemcp.dk)
 
@@ -65,7 +65,7 @@ Other stores, Claude Desktop, headless machines and AI agents (`--from-env`): [s
 |---|---|:-:|:-:|:-:|---|
 | `search_products` | no | ✓ | ✓ | ✓ | Price, price per kg/l, offers |
 | `search_recipes` | no | ✓ |  | ✓ | The store's recipes by dish |
-| `list_recipes` | no | ✓ | ✓ | ✓ | Featured recipes (BilkaToGo: the week's madplan, REMA 1000: from the leaflet), by tag (nemlig, REMA 1000) or by category |
+| `list_recipes` | no | ✓ | ✓ | ✓ | Featured recipes (BilkaToGo: the week's madplan, REMA 1000: from the leaflet), by tag (nemlig, REMA 1000) or by category, a page at a time; `madplan` is the store's own week plans |
 | `get_recipe` | no | ✓ | ✓ | ✓ | The products to buy for a recipe, for any number of persons (nemlig) |
 | `list_offers` | no | ✓ | ✓ | ✓ | This week's offers and free gifts, also per category |
 | `get_nutrition` | no | ✓ | ✓ | ✓ | Nutrition per 100 g/ml from the label |
