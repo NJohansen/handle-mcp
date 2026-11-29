@@ -263,11 +263,9 @@ class BilkaStore(BilkaRecipesMixin, BilkaNutritionMixin):
         self, limit: int = 25, category: str | None = None, offset: int = 0
     ) -> list[Product]:
         """Products on offer in our store: Skarp pris, leaflet offers and mix offers. Without
-        `category` the first `limit` of every offer in the store, clothes and toys too. The
-        `offset` first are skipped: Algolia is asked for them too, so a page is `offset` + `limit`
-        hits."""
-        found = await self._algolia("", limit + offset, offers=True, category=category)
-        return found[offset : offset + limit]
+        `category` the first `limit` of every offer in the store, clothes and toys too. Algolia
+        skips the `offset` first itself, so a page only fetches what it returns."""
+        return await self._algolia("", limit, offers=True, category=category, offset=offset)
 
     async def _algolia(
         self,
@@ -276,6 +274,7 @@ class BilkaStore(BilkaRecipesMixin, BilkaNutritionMixin):
         offers: bool = False,
         ids: list[str] | None = None,
         category: str | None = None,
+        offset: int = 0,
     ) -> list[Product]:
         """Search, offers, or `ids`: the products with those Bilka item numbers (recipes)."""
         if not has_login(self.name):  # the assortment, prices and offers follow the address
@@ -299,7 +298,8 @@ class BilkaStore(BilkaRecipesMixin, BilkaNutritionMixin):
         params = urlencode(
             {
                 "query": query,
-                "hitsPerPage": limit,
+                # Algolia pages by offset and length when it is given an offset; else by page size.
+                **({"offset": offset, "length": limit} if offset else {"hitsPerPage": limit}),
                 # Algolia needs every word by default: "cheasy skyr passionsfrugt" gives 0 hits
                 # when that flavour is not sold. Then retry with fewer words, like nemlig does.
                 "removeWordsIfNoResults": "allOptional",
