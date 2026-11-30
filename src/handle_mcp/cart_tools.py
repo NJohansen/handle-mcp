@@ -43,9 +43,15 @@ def _whole(value: Any) -> Any:
     return value
 
 
+def _clean_id(value: Any) -> Any:
+    """Strip stray whitespace and quotes from product ids sent by some MCP clients."""
+    return value.strip().strip("\"'") if isinstance(value, str) else value
+
+
 Count = Annotated[int, BeforeValidator(_whole)]
+ProductId = Annotated[str, BeforeValidator(_clean_id)]
 Quantities = Annotated[
-    dict[str, Count],
+    dict[ProductId, Count],
     Field(description='Product id → absolute count, e.g. {"5012345": 2, "5098765": 0}.'),
 ]
 
