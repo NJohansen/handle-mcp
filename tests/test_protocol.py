@@ -110,6 +110,16 @@ async def test_errors_reach_the_model_as_clear_text(tool, args, text):
     assert text in "".join(c.text for c in result.content if c.type == "text")
 
 
+@pytest.mark.parametrize("key", ['"2"', "'2'", " 2 ", ' "2" '])
+async def test_a_quoted_product_id_reaches_the_store_clean(key):
+    # Some clients send the id with its quotes; nemlig answers HTTP 400 to '"701013"'.
+    async with Client(server.mcp, mode="legacy") as client:
+        result = await client.call_tool("set_cart_quantities", {"store": "fake", "items": {key: 3}})
+    assert not result.is_error, result.content
+    answer = json.loads("".join(c.text for c in result.content if c.type == "text"))
+    assert [(r["product_id"], r["applied"]) for r in answer["results"]] == [("2", 3)]
+
+
 async def test_one_failing_store_is_an_answer_not_a_tool_error():
     async with Client(server.mcp, mode="legacy") as client:
         result = await client.call_tool("search_products", {"query": "mælk", "stores": ["broken"]})
