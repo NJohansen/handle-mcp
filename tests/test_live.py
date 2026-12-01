@@ -274,11 +274,12 @@ async def test_compare_week_list(monkeypatch):
     assert result["cheapest"]
 
 
-# Captured 2026-11-11: skyr, rugbrød and hakket oksekød (no label) at BilkaToGo; Cocio
+# Captured 2026-11-11 (BilkaToGo's hakket oksekød 2026-12-01: the first one left the range):
+# skyr, rugbrød and hakket oksekød (no label) at BilkaToGo; Cocio
 # kakaomælk and flanksteak (no label) at nemlig; skyr, letmælk and oksekød (no label) at REMA. A product can leave the range: then its
 # reason says "kender ikke varen", and the test says which one.
 NUTRITION = {
-    "bilkatogo": {"19753": True, "20824": True, "120041": False},
+    "bilkatogo": {"19753": True, "20824": True, "180520": False},
     "nemlig": {"5070417": True, "5027322": False, "5060880": False},
     "rema1000": {"20385": True, "20758": True, "400171": False},
 }

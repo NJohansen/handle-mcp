@@ -208,7 +208,9 @@ async def list_offers(
     cut by `limit`."""
     if offset and category is None:
         raise ToolError("offset kræver en category.")
-    offset = max(0, min(offset or 0, MAX_OFFSET))
+    offset = offset or 0
+    if not 0 <= offset <= MAX_OFFSET:  # a silent cut would give the page at 900 again, forever
+        raise ToolError(f"offset skal være 0-{MAX_OFFSET}. Længere ind kan tilbuddene ikke læses.")
     if category is not None:
         category = category.strip().lower()
         if category not in OFFER_CATEGORIES:

@@ -127,8 +127,14 @@ async def test_offers_in_a_category_reach_the_store_with_a_wider_limit():
 
 async def test_offers_in_a_category_can_skip_the_first_ones():
     await server.list_offers(stores=["fake"], category="pålæg", limit=10, offset=20)
-    await server.list_offers(stores=["fake"], category="pålæg", offset=5000)
+    await server.list_offers(stores=["fake"], category="pålæg", offset=900)
     assert app._store("fake").offer_calls[-2:] == [(10, "pålæg", 20), (60, "pålæg", 900)]
+
+
+@pytest.mark.parametrize("offset", [901, 5000, -1])
+async def test_an_offset_outside_the_range_is_an_error_not_the_last_page_again(offset):
+    with pytest.raises(ToolError, match="offset skal være 0-900"):
+        await server.list_offers(stores=["fake"], category="pålæg", offset=offset)
 
 
 async def test_an_offset_without_a_category_is_an_error():
