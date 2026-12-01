@@ -27,7 +27,8 @@ MAX_ITEMS = 50  # per set_cart_quantities or compare_basket call
 MAX_QUANTITY = 50  # per product
 MAX_RESULTS = 25
 MAX_RECIPES = 100  # per list_recipes call, per store: names and links, a small answer
-CATEGORY_RESULTS, MAX_CATEGORY_RESULTS = 60, 100  # list_offers with a category, per store
+# list_offers with a category, per store: 100 products are more than a client reads in one answer
+CATEGORY_RESULTS = MAX_CATEGORY_RESULTS = 60
 MAX_OFFSET = 900  # how far into a category a page can start; REMA 1000 reads all before it
 MAX_DAYS = 14
 MIN_PERSONS, MAX_PERSONS = 2, 12  # nemlig: 2-12

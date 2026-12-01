@@ -179,7 +179,7 @@ async def list_offers(
         int | None,
         Field(
             description="Without `category`: products per offer list, 1-25 (default 25). "
-            "With it: products per store, 1-100 (default 60)."
+            "With it: products per store, 1-60 (default 60)."
         ),
     ] = None,
     category: Annotated[
@@ -200,7 +200,7 @@ async def list_offers(
     madspild and gifts; the first of BilkaToGo's offers; REMA 1000's leaflet (Avisvarer). For a
     meal plan or a shopping list, call once per `category` you buy from: every offer in it, in
     each store. A category can hold more than `limit` offers: ask again with `offset` raised
-    by `limit` until a store gives fewer than `limit`.
+    by `limit` until a store gives fewer than `limit`. A `limit` over 60 is read as 60.
     Each product has price, before_price and offer_until (null when the store does not say),
     offer_text (multi-buy, max per customer) and campaign (the store's name for the offer). A
     product on two lists is shown once. A list the store fails to send is left out (see the

@@ -122,7 +122,7 @@ async def test_offers_without_a_category_keep_the_small_limit():
 async def test_offers_in_a_category_reach_the_store_with_a_wider_limit():
     await server.list_offers(stores=["fake"], category=" Frugt og grønt ")
     await server.list_offers(stores=["fake"], category="pålæg", limit=500)
-    assert app._store("fake").offer_calls[-2:] == [(60, "frugt og grønt"), (100, "pålæg")]
+    assert app._store("fake").offer_calls[-2:] == [(60, "frugt og grønt"), (60, "pålæg")]
 
 
 async def test_offers_in_a_category_can_skip_the_first_ones():
