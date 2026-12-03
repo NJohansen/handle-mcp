@@ -4,7 +4,7 @@ chooses the time on nemlig.com (docs/adr/0001)."""
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -15,7 +15,6 @@ log = logging.getLogger(__name__)
 
 WEB = "https://www.nemlig.com/webapi"
 DK = ZoneInfo("Europe/Copenhagen")
-NO_TIME = "Ingen tid valgt. Gebyret afhænger af tiden (ca. 19-51 kr.)."
 SLOT_KINDS = {0: "Personlig", 1: "Fleksibel"}  # Type: attended / unattended delivery
 
 
@@ -38,23 +37,33 @@ def _now() -> datetime:
     return datetime.now(DK)
 
 
+def _basket_slot(value: str | None) -> tuple[datetime | None, datetime | None]:
+    """The basket's TimeslotUtc, "2026120514-120-900": start hour in UTC, then minutes.
+    Read live 2026-12-03: "2026120514-120-900" is 15-17 and "2026120513-420-840" is 14-21."""
+    try:
+        hour, minutes, _rest = (value or "").split("-", 2)
+        start = datetime.strptime(hour, "%Y%m%d%H").replace(tzinfo=UTC)
+        return start, start + timedelta(minutes=int(minutes))
+    except ValueError:
+        return None, None
+
+
 class DeliveryMixin:
     """Needs `name`, `_basket()` and `_api()` from NemligStore."""
 
-    async def _chosen(self) -> tuple[datetime | None, datetime | None, datetime | None]:
-        """Start, end and edit deadline of the time the human chose. DeliverySpot is the truth:
-        the basket's FormattedDeliveryTime is filled even when no time is chosen (#211)."""
-        spot = await self._api("GET", f"{WEB}/Order/DeliverySpot") or {}
-        slot = spot.get("TimeSlot") or {}
-        start, end = _time(slot.get("Start")), _time(slot.get("End"))
-        if not start or (end and end.replace(tzinfo=end.tzinfo or DK) < _now()):
-            return None, None, None  # none chosen, or the last order's slot
-        return start, end, _time(spot.get("EditDeadline"))
-
     async def delivery_info(self) -> DeliveryInfo:
+        """The time in the basket. nemlig always puts one there, its own guess or the human's
+        choice, and no field tells which (#211). So the note never says "chosen"."""
         basket = await self._basket()
-        start, end, deadline = await self._chosen()
-        chosen = basket.get("FormattedDeliveryTime") if start else None
+        start, end = _basket_slot(basket.get("TimeslotUtc"))
+        if end and end < _now():
+            start = end = None
+        deadline = None
+        if start:  # DeliverySpot is the last order: its deadline counts only for the same slot
+            spot = await self._api("GET", f"{WEB}/Order/DeliverySpot") or {}
+            if _time((spot.get("TimeSlot") or {}).get("Start")) == start:
+                deadline = _time(spot.get("EditDeadline"))
+        text = basket.get("FormattedDeliveryTime") if start else None
         return DeliveryInfo(
             store=self.name,
             delivery_mode="home",
@@ -62,9 +71,10 @@ class DeliveryMixin:
             chosen_end=end,
             edit_deadline=deadline,
             note=(
-                f"Valgt tid i kurven: {chosen}. Gebyret afhænger af tiden (ca. 19-51 kr.)."
-                if chosen
-                else NO_TIME + " Vælg på nemlig.com."
+                f"Tid i kurven: {text}. Tjek på nemlig.com, at det er den tid, du vil have. "
+                "Gebyret afhænger af tiden (ca. 19-51 kr.)."
+                if text
+                else "Ingen tid i kurven. Gebyret afhænger af tiden (ca. 19-51 kr.). Vælg på nemlig.com."
             ),
         )
 

@@ -18,6 +18,7 @@
   "IsMinTotalValid": false,
   "MinimumOrderTotal": 300.0,
   "FormattedDeliveryTime": "Tirsdag 3. nov. kl. 17-20",
+  "TimeslotUtc": "2026110316-180-900",
   "ValidationFailures": [{"Message": "Minimumskøb er 300 kr."}],
   "Lines": [
     {"Id": "5064654", "Name": "Black Coffee Blend Supreme", "Quantity": 1, "ItemPrice": 99.95, "Price": 99.95},
