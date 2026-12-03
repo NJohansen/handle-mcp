@@ -251,8 +251,10 @@ async def compare_basket(
     stores: StoreNames = None,
 ) -> dict:
     """Price a shopping list in each store, e.g. ["2 x letmælk 1 l", "rugbrød", "æg 10 stk"].
-    Write the amount you need ("fior di latte 300 g"), not a pack size. Returns per item a
-    suggested product and up to 5 "candidates" (the suggestion first, one øko when found) with
+    Write the amount you need ("fior di latte 300 g"), not a pack size. Units: g, kg, ml, cl, dl,
+    l, stk, ruller, or a count first ("2 x"). "2 dåser", "1 flaske" or "1 bundt" is read as that
+    many packs and "item_notes" says so: write a weight or volume when you know it. Returns per
+    item a suggested product and up to 5 "candidates" (the suggestion first, one øko when found) with
     the cost for the amount and flags: name_match, size_fits, prepared (cold cuts, smoked,
     breaded), processed (frost/konserves), blend, oeko. The suggestion is a guess by word rules:
     pick the candidate that fits the user, and ask when "sure" is false or none fits
