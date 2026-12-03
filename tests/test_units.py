@@ -75,6 +75,16 @@ async def test_compare_searches_without_the_pack_word(monkeypatch):
     assert len(result["item_notes"]) == 1 and "'flasker'" in result["item_notes"][0]
 
 
+async def test_a_counted_line_never_says_no_amount(monkeypatch):
+    """'dild 1 bundt' has its count: only item_notes asks for a weight. 'rugbrød' has none."""
+    monkeypatch.setattr(registry, "STORES", {"nemlig": Nemlig, "bilkatogo": Bilka})
+    result = await server.compare_basket(["rugbrød 1 pakke", "bananer"])
+    counted, plain_line = result["stores"]["bilkatogo"]["lines"]
+    texts = [counted.get("note") or "", *(c.get("note") or "" for c in counted["candidates"])]
+    assert not any("Ingen mængde" in t for t in texts)
+    assert "Ingen mængde på listen" in plain_line["note"]
+
+
 async def test_no_pack_word_no_item_notes(monkeypatch):
     monkeypatch.setattr(registry, "STORES", {"nemlig": Nemlig, "bilkatogo": Bilka})
     assert "item_notes" not in await server.compare_basket(["rugbrød"])

@@ -15,6 +15,7 @@ counted in `pricing`. This module picks the best product per item and compares t
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import Decimal
@@ -44,6 +45,8 @@ from handle_mcp.models import Product
 from handle_mcp.pricing import cost, multi_hint, packs, per_unit, pieces, too_much
 from handle_mcp.stores import StoreError
 from handle_mcp.units import plain
+
+NO_AMOUNT_RE = re.compile(r"Ingen mængde på listen: .*? Skriv en mængde, fx '1 kg'\.")
 
 SEARCH_LIMIT = 50  # cheap hits sit far down: tin 14 "hakkede tomater", chicken 30 "kyllingebryst"
 
@@ -230,6 +233,11 @@ async def quote(store: Any, items: list[str]) -> BasketQuote:
         asked_for = plain(item)[0]  # 'kikærter 2 dåser' is '2 x kikærter' (units.py)
         line = best_match(asked_for, await store.search(query(asked_for), SEARCH_LIMIT), on)
         line.item = item  # the caller finds its own line again
+        if asked_for != item:  # the count is read: item_notes says how to write the amount
+            line.note = _counted(line.note)
+            for c in line.candidates:
+                if rest := _counted(c.pop("note", None)):
+                    c["note"] = rest
         lines.append(line)
     terms = await store.terms()
     found = [ln for ln in lines if ln.product is not None]
@@ -264,6 +272,11 @@ async def quote(store: Any, items: list[str]) -> BasketQuote:
         pickup_store=pickup_store,
         unknown_fee=get(terms, "unknown_fee"),
     )
+
+
+def _counted(note: str | None) -> str | None:
+    """A line whose pack word gave the count ('2 dåser') never says 'Ingen mængde på listen'."""
+    return " ".join(NO_AMOUNT_RE.sub(" ", note or "").split()) or None
 
 
 def _day(info: Any) -> date | None:
