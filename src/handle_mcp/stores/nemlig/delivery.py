@@ -15,6 +15,7 @@ log = logging.getLogger(__name__)
 
 WEB = "https://www.nemlig.com/webapi"
 DK = ZoneInfo("Europe/Copenhagen")
+NO_TIME = "Ingen tid valgt. Gebyret afhænger af tiden (ca. 19-51 kr.)."
 SLOT_KINDS = {0: "Personlig", 1: "Fleksibel"}  # Type: attended / unattended delivery
 
 
@@ -40,18 +41,20 @@ def _now() -> datetime:
 class DeliveryMixin:
     """Needs `name`, `_basket()` and `_api()` from NemligStore."""
 
-    async def delivery_info(self) -> DeliveryInfo:
-        basket = await self._basket()
+    async def _chosen(self) -> tuple[datetime | None, datetime | None, datetime | None]:
+        """Start, end and edit deadline of the time the human chose. DeliverySpot is the truth:
+        the basket's FormattedDeliveryTime is filled even when no time is chosen (#211)."""
         spot = await self._api("GET", f"{WEB}/Order/DeliverySpot") or {}
         slot = spot.get("TimeSlot") or {}
-        chosen = basket.get("FormattedDeliveryTime")
-        start, end, deadline = (
-            _time(slot.get("Start")),
-            _time(slot.get("End")),
-            _time(spot.get("EditDeadline")),
-        )
-        if end and end.replace(tzinfo=end.tzinfo or DK) < _now():  # the last order's slot
-            start, end, deadline, chosen = None, None, None, None
+        start, end = _time(slot.get("Start")), _time(slot.get("End"))
+        if not start or (end and end.replace(tzinfo=end.tzinfo or DK) < _now()):
+            return None, None, None  # none chosen, or the last order's slot
+        return start, end, _time(spot.get("EditDeadline"))
+
+    async def delivery_info(self) -> DeliveryInfo:
+        basket = await self._basket()
+        start, end, deadline = await self._chosen()
+        chosen = basket.get("FormattedDeliveryTime") if start else None
         return DeliveryInfo(
             store=self.name,
             delivery_mode="home",
@@ -61,7 +64,7 @@ class DeliveryMixin:
             note=(
                 f"Valgt tid i kurven: {chosen}. Gebyret afhænger af tiden (ca. 19-51 kr.)."
                 if chosen
-                else "Ingen tid valgt. Gebyret afhænger af tiden (ca. 19-51 kr.). Vælg på nemlig.com."
+                else NO_TIME + " Vælg på nemlig.com."
             ),
         )
 

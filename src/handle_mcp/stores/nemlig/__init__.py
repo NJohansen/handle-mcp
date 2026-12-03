@@ -29,7 +29,7 @@ from handle_mcp.models import (
 )
 from handle_mcp.stores import NotFound, StoreError, expired, has_login, load_login, save_session
 from handle_mcp.stores._http import request
-from handle_mcp.stores.nemlig.delivery import DK, DeliveryMixin, _money, _time
+from handle_mcp.stores.nemlig.delivery import DK, NO_TIME, DeliveryMixin, _money, _time
 from handle_mcp.stores.nemlig.nutrition import NutritionMixin
 from handle_mcp.stores.nemlig.offers import OffersMixin
 from handle_mcp.stores.nemlig.recipes import RecipesMixin
@@ -416,7 +416,16 @@ class NemligStore(RecipesMixin, OffersMixin, DeliveryMixin, NutritionMixin):
         )
 
     async def get_cart(self) -> Cart:
-        return self._cart(await self._basket())
+        cart = self._cart(await self._basket())
+        start, _end, _deadline = await self._chosen()
+        if not start:  # nemlig still shows a time and its fee: neither is chosen (#211)
+            fee = cart.fees.pop("levering", None)
+            if fee is not None:
+                cart.fees["levering (anslået, ingen tid valgt)"] = fee
+                cart.total -= fee
+            cart.delivery = None
+            cart.warnings.append(NO_TIME)
+        return cart
 
     async def set_quantities(self, items: dict[str, int]) -> list[QuantityResult]:
         if self._resumed:

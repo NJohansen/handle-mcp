@@ -148,6 +148,14 @@ async def _no_sleep(_seconds):
     return None
 
 
+@pytest.fixture(autouse=True)
+def fixture_day(monkeypatch):
+    """The fixtures' chosen slot (Nov 3) has not ended yet."""
+    monkeypatch.setattr(
+        nemlig_delivery, "_now", lambda: datetime(2026, 11, 1, 12, tzinfo=nemlig_delivery.DK)
+    )
+
+
 @pytest.fixture
 def store(fake):
     return NemligStore(
@@ -340,6 +348,23 @@ async def test_cart_has_fees_minimum_and_warnings(store):
     assert cart.delivery == "Tirsdag 3. nov. kl. 17-20"
 
 
+async def test_no_chosen_time_is_not_shown_as_chosen(store, fake):
+    """#211: nemlig fills FormattedDeliveryTime and DeliveryPrice with no time chosen."""
+    fake.spot = {**fixture("delivery_spot"), "TimeSlot": None, "EditDeadline": None}
+    cart = await store.get_cart()
+    assert cart.delivery is None
+    assert cart.fees == {
+        "levering (anslået, ingen tid valgt)": Decimal("29.0"),
+        "poser": Decimal("6.0"),
+    }
+    assert cart.total == Decimal("153.45")  # nemlig's 182.45 without the fee
+    assert cart.warnings[-1].startswith("Ingen tid valgt.")
+    info = await store.delivery_info()
+    assert (info.chosen_start, info.chosen_end, info.edit_deadline) == (None, None, None)
+    assert info.note.startswith("Ingen tid valgt.")
+    assert "17-20" not in info.note
+
+
 async def test_cart_hides_removed_lines(store, fake):
     fake.basket = {**fake.basket, "Lines": [*fake.basket["Lines"], {"Id": "9", "Name": "Æg",
         "Quantity": 0, "Price": 28.0}]}  # fmt: skip
@@ -415,6 +440,7 @@ async def test_an_ended_slot_is_not_the_chosen_one(store, monkeypatch):
     info = await store.delivery_info()
     assert (info.chosen_start, info.chosen_end, info.edit_deadline) == (None, None, None)
     assert info.note.startswith("Ingen tid valgt.")
+    assert (await store.get_cart()).delivery is None
 
 
 @pytest.mark.parametrize(("hour", "ended"), [(19, False), (20, True)])
