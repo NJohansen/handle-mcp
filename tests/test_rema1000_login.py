@@ -353,6 +353,7 @@ async def test_pickup_is_the_first_chosen_store_with_click_and_collect(store, si
     assert "vælger ingen tid" in info.note
     terms = await store.terms()
     assert terms.pickup_store == "Aalborg C, Hasseris" and not terms.home_delivery
+    assert terms.unknown_fee == "pakkegebyret ved Køb & Hent"  # REMA does not tell it
     assert site.calls("/api/v3/stores") == 1  # checked once an hour
 
 

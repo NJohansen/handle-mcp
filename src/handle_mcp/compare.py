@@ -76,6 +76,7 @@ class BasketQuote:
     notes: list[str] = field(default_factory=list)
     delivery_mode: str | None = None  # "home", "pickup" or None (docs/adr/0006)
     pickup_store: str | None = None
+    unknown_fee: str | None = None  # a fee the store does not tell, in Danish: not in `fees`
 
 
 def best_match(item: str, products: list[Any], on: date | None = None) -> BasketLine:
@@ -255,6 +256,7 @@ async def quote(store: Any, items: list[str]) -> BasketQuote:
         notes=notes,
         delivery_mode=mode,
         pickup_store=pickup_store,
+        unknown_fee=get(terms, "unknown_fee"),
     )
 
 
@@ -265,34 +267,3 @@ def _day(info: Any) -> date | None:
         return (start.astimezone(DK) if start.tzinfo else start).date()
     nxt = get(info, "next_available") if info is not None else None
     return nxt if isinstance(nxt, date) else None
-
-
-def verdict(quotes: dict[str, Any]) -> dict[str, Any]:
-    """Compare stores on the items every store has, plus each store's fees."""
-    ok = {n: q for n, q in quotes.items() if isinstance(q, BasketQuote)}
-    failed = ", ".join(n for n in quotes if n not in ok)
-    if len(ok) < 2:
-        priced = (
-            f"Kun {', '.join(ok)} kunne prise listen." if ok else "Ingen butik kunne prise listen."
-        )
-        return {"cheapest": None, "summary": priced + (f" Fejl: {failed}." if failed else "")}
-    common = set.intersection(*({ln.item for ln in q.lines if not ln.guess} for q in ok.values()))
-    if not common:
-        return {"cheapest": None, "summary": "Ingen vare blev fundet i alle butikker. Tjek listen."}
-    totals = {
-        n: sum((ln.line_total for ln in q.lines if ln.item in common), Decimal(0))
-        + sum(q.fees.values(), Decimal(0))
-        for n, q in ok.items()
-    }
-    cheapest = min(totals, key=lambda n: totals[n])
-    summary = f"Billigst: {cheapest} ({totals[cheapest]} kr. inkl. gebyrer"
-    summary += f" for de {len(common)} varer, alle butikker har)."
-    if ok[cheapest].delivery_mode == "pickup":  # no delivery: the trip and unknown fees count
-        summary += f" {cheapest} er afhentning: du henter selv varerne. Se noter."
-    if any(q.missing for q in ok.values()) or any(
-        not ln.sure for q in ok.values() for ln in q.lines
-    ):
-        summary += " Nogle varer mangler eller er usikre. Tjek dem."
-    if failed:
-        summary += f" Fejl: {failed}."
-    return {"cheapest": cheapest, "comparable_totals": totals, "summary": summary}

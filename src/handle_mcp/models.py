@@ -133,6 +133,7 @@ class StoreTerms:
     source: str = "api"  # "api" or "config"
     delivery_mode: str | None = None  # "home", "pickup" or None when unknown (docs/adr/0006)
     pickup_store: str | None = None  # the store's name when delivery_mode is "pickup"
+    unknown_fee: str | None = None  # a fee the store does not tell, in Danish ("pakkegebyret")
 
 
 @dataclass

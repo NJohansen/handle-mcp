@@ -19,6 +19,7 @@ from handle_mcp.models import DeliveryInfo, Product, StoreTerms
 from handle_mcp.privacy import jsonable
 from handle_mcp.stores.bilkatogo import BilkaStore
 from handle_mcp.stores.nemlig import NemligStore
+from handle_mcp.verdict import verdict
 
 WEEK_LIST = [
     "2 x letmælk 1 l",
@@ -324,7 +325,7 @@ async def test_compare_only_reads(two_stores):
 
 
 def test_verdict_with_no_store():
-    assert compare.verdict({"x": {"error": "nede"}})["cheapest"] is None
+    assert verdict({"x": {"error": "nede"}})["cheapest"] is None
 
 
 def test_verdict_without_common_items_names_no_winner():
@@ -334,7 +335,7 @@ def test_verdict_without_common_items_names_no_winner():
     b = compare.BasketQuote(
         "b", [], ["x"], Decimal(0), {"levering": Decimal(39)}, Decimal(39), None, None
     )
-    assert compare.verdict({"a": a, "b": b})["cheapest"] is None
+    assert verdict({"a": a, "b": b})["cheapest"] is None
 
 
 async def test_failing_delivery_info_keeps_the_prices(monkeypatch):
@@ -435,8 +436,8 @@ def test_guesses_stay_out_of_the_verdict():
         for n, lines in {"a": [good, good], "b": [good, guess]}.items()
     }
     quotes["a"].lines[1] = compare.BasketLine("pasta", 1, good.product, Decimal(50), True)
-    verdict = compare.verdict(quotes)
-    assert verdict["comparable_totals"] == {"a": Decimal(20), "b": Decimal(20)}  # pasta left out
+    result = verdict(quotes)
+    assert result["comparable_totals"] == {"a": Decimal(20), "b": Decimal(20)}  # pasta left out
 
 
 def test_flavour_word_is_not_the_product():

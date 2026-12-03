@@ -28,6 +28,7 @@ from handle_mcp.app import (
     _tool,
 )
 from handle_mcp.stores import OFFER_CATEGORIES
+from handle_mcp.verdict import verdict
 
 
 @_tool(READ)
@@ -263,4 +264,4 @@ async def compare_basket(
     if len(items) > MAX_ITEMS:
         raise ToolError(f"Højst {MAX_ITEMS} varer pr. liste.")
     quotes = await _each(_names(stores), lambda s: compare.quote(s, items))
-    return _out({"stores": quotes, **compare.verdict(quotes)})
+    return _out({"stores": quotes, **verdict(quotes)})
