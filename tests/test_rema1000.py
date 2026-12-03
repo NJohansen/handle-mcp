@@ -328,6 +328,9 @@ def test_verdict_says_cheapest_is_pickup():
     assert "Billigst med kendte gebyrer: nemlig (9 kr.)." in result["summary"]
     assert "inkl. gebyrer" not in result["summary"]
 
+    result = verdict({"rema1000": stores["rema1000"], "x": quote("x", "pickup", 9, fee)})
+    assert "kendte gebyrer" not in result["summary"]  # no store's fees are all known
+
     stores["nemlig"] = quote("nemlig", "home", 7)  # the winner's fees are all known
     result = verdict(stores)
     assert result["cheapest"] == "nemlig" and "nemlig (7 kr. inkl. gebyrer" in result["summary"]

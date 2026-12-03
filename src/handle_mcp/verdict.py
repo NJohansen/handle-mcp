@@ -35,7 +35,7 @@ def verdict(quotes: dict[str, Any]) -> dict[str, Any]:
     if cheapest in unknown and known:  # the next one whose fees are all known
         second = min(known, key=lambda n: known[n])
         summary += f" Billigst med kendte gebyrer: {second} ({known[second]} kr.)."
-    if ok[cheapest].delivery_mode == "pickup":  # no delivery: the trip and unknown fees count
+    if ok[cheapest].delivery_mode == "pickup":  # no delivery: the trip counts
         summary += f" {cheapest} er afhentning: du henter selv varerne. Se noter."
     if any(q.missing for q in ok.values()) or any(
         not ln.sure for q in ok.values() for ln in q.lines
