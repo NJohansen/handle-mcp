@@ -48,6 +48,17 @@ def _basket_slot(value: str | None) -> tuple[datetime | None, datetime | None]:
         return None, None
 
 
+def _dk(value: datetime | None) -> datetime | None:
+    """nemlig sometimes sends a time without a zone: it is Danish time."""
+    return value.replace(tzinfo=value.tzinfo or DK) if value else None
+
+
+def _open_slot(basket: dict) -> tuple[datetime | None, datetime | None]:
+    """The basket's slot, or none when it has ended (the last order's slot stays there)."""
+    start, end = _basket_slot(basket.get("TimeslotUtc"))
+    return (None, None) if end and end < _now() else (start, end)
+
+
 class DeliveryMixin:
     """Needs `name`, `_basket()` and `_api()` from NemligStore."""
 
@@ -55,13 +66,11 @@ class DeliveryMixin:
         """The time in the basket. nemlig always puts one there, its own guess or the human's
         choice, and no field tells which (#211). So the note never says "chosen"."""
         basket = await self._basket()
-        start, end = _basket_slot(basket.get("TimeslotUtc"))
-        if end and end < _now():
-            start = end = None
+        start, end = _open_slot(basket)
         deadline = None
         if start:  # DeliverySpot is the last order: its deadline counts only for the same slot
             spot = await self._api("GET", f"{WEB}/Order/DeliverySpot") or {}
-            if _time((spot.get("TimeSlot") or {}).get("Start")) == start:
+            if _dk(_time((spot.get("TimeSlot") or {}).get("Start"))) == start:
                 deadline = _time(spot.get("EditDeadline"))
         text = basket.get("FormattedDeliveryTime") if start else None
         return DeliveryInfo(

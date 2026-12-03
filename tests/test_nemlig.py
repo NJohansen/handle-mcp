@@ -361,6 +361,13 @@ async def test_the_basket_time_is_never_called_chosen(store, fake):
     assert "Valgt" not in info.note
 
 
+async def test_the_deadline_needs_the_same_slot_also_without_a_zone(store, fake):
+    fake.spot = {"TimeSlot": {"Start": "2026-11-03T17:00:00", "End": "2026-11-03T20:00:00"},
+                 "EditDeadline": "2026-11-02T23:00:00"}  # fmt: skip
+    info = await store.delivery_info()  # the basket's slot is 16:00 UTC = 17:00 Danish time
+    assert info.edit_deadline.isoformat() == "2026-11-02T23:00:00"
+
+
 async def test_no_time_in_the_basket(store, fake):
     fake.basket = {**fake.basket, "TimeslotUtc": "", "FormattedDeliveryTime": None}
     info = await store.delivery_info()
@@ -443,6 +450,7 @@ async def test_an_ended_slot_is_not_the_chosen_one(store, monkeypatch):
     info = await store.delivery_info()
     assert (info.chosen_start, info.chosen_end, info.edit_deadline) == (None, None, None)
     assert info.note.startswith("Ingen tid i kurven.")
+    assert (await store.get_cart()).delivery is None  # both tools agree
 
 
 @pytest.mark.parametrize(("hour", "ended"), [(19, False), (20, True)])

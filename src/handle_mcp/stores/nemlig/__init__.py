@@ -29,7 +29,7 @@ from handle_mcp.models import (
 )
 from handle_mcp.stores import NotFound, StoreError, expired, has_login, load_login, save_session
 from handle_mcp.stores._http import request
-from handle_mcp.stores.nemlig.delivery import DK, DeliveryMixin, _money, _time
+from handle_mcp.stores.nemlig.delivery import DK, DeliveryMixin, _money, _open_slot, _time
 from handle_mcp.stores.nemlig.nutrition import NutritionMixin
 from handle_mcp.stores.nemlig.offers import OffersMixin
 from handle_mcp.stores.nemlig.recipes import RecipesMixin
@@ -411,8 +411,8 @@ class NemligStore(RecipesMixin, OffersMixin, DeliveryMixin, NutritionMixin):
             total=total if total is not None else products + sum(fees.values(), Decimal(0)),
             minimum_order=_money(basket.get("MinimumOrderTotal")),
             minimum_met=basket.get("IsMinTotalValid"),
-            delivery=basket.get("FormattedDeliveryTime")
-            or None,  # nemlig's guess or a choice (#211)
+            # nemlig's guess or a choice (#211); none when the slot has ended
+            delivery=basket.get("FormattedDeliveryTime") if _open_slot(basket)[0] else None,
             warnings=warnings,
         )
 
