@@ -192,7 +192,9 @@ def load_login(store: str) -> dict:
         raise StoreError(
             f"Intet login til {store}. Kør i en terminal: handle-mcp login {store}. "
             f"Uden terminal: sæt HANDLE_{store.upper()}_EMAIL og _PASSWORD, "
-            f"og kør: handle-mcp login {store} --from-env"
+            f"og kør: handle-mcp login {store} --from-env. "
+            f"Bruger du ikke {store}? Sæt HANDLE_STORES til dine butikker, "
+            f"fx HANDLE_STORES={','.join(sorted(set(STORES) - {store})) or store}"
         )
     # Windows has no mode bits (always 0o666); the user profile's ACL keeps the file private.
     if os.name != "nt" and path.stat().st_mode & (stat.S_IRWXG | stat.S_IRWXO):

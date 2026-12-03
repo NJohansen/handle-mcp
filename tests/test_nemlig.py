@@ -953,5 +953,7 @@ async def test_settings_from_anonymous_offers_are_refetched_after_login(
 
 
 async def test_cart_still_needs_a_login(store, fake, no_login):
-    with pytest.raises(registry.StoreError, match="Intet login til nemlig"):
+    with pytest.raises(registry.StoreError, match="Intet login til nemlig") as error:
         await store.get_cart()
+    hint = str(error.value).split("HANDLE_STORES=")[1]  # how to leave nemlig out
+    assert hint and "nemlig" not in hint

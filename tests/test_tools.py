@@ -53,6 +53,22 @@ async def test_search_one_broken_store_does_not_stop_the_others():
     assert "500" in result["broken"]["error"]
 
 
+async def test_handle_stores_sets_the_default_stores(monkeypatch):
+    """#210: a household a store does not deliver to leaves it out, once."""
+    monkeypatch.setenv("HANDLE_STORES", " Fake , fake,")
+    assert set(await server.search_products("mælk")) == {"fake"}
+    assert set(await server.get_cart()) == {"fake"}
+    assert set(await server.search_products("mælk", stores=["broken"])) == {"broken"}  # asked wins
+    monkeypatch.setenv("HANDLE_STORES", "")
+    assert set(await server.search_products("mælk")) == {"fake", "broken"}
+
+
+async def test_handle_stores_with_an_unknown_store_is_a_clear_error(monkeypatch):
+    monkeypatch.setenv("HANDLE_STORES", "fake,netto")
+    with pytest.raises(ToolError, match="HANDLE_STORES har en ukendt butik 'netto'"):
+        await server.search_products("mælk")
+
+
 async def test_search_unknown_store_is_a_clear_error():
     with pytest.raises(ToolError, match="Ukendt butik 'netto'"):
         await server.search_products("mælk", stores=["netto"])

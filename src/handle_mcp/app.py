@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 from collections.abc import Awaitable, Callable
 from typing import Annotated, Any
 
@@ -76,8 +77,22 @@ def _store(name: str) -> registry.Store:
     return _instances[name]
 
 
+def _default() -> list[str]:
+    """The stores for a call that names none: HANDLE_STORES ("bilkatogo,rema1000"), else all.
+    For a household a store does not deliver to (#210)."""
+    chosen = [n.strip().lower() for n in os.environ.get("HANDLE_STORES", "").split(",")]
+    chosen = list(dict.fromkeys(n for n in chosen if n))
+    known = ", ".join(sorted(registry.STORES))
+    for name in chosen:
+        if name not in registry.STORES:
+            raise ToolError(
+                f"HANDLE_STORES har en ukendt butik '{name}'. Kendte butikker: {known}."
+            )
+    return chosen or sorted(registry.STORES)
+
+
 def _names(requested: list[str] | None) -> list[str]:
-    names = requested or sorted(registry.STORES)
+    names = requested or _default()
     if not names:
         raise ToolError("Ingen butikker er sat op endnu.")
     for name in names:

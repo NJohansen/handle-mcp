@@ -36,6 +36,14 @@ The env vars are only needed for that one command; the MCP server reads the file
 
 Without any login, `list_offers` still works for nemlig; `search_products` needs a login (nemlig's search answers 500 without one). BilkaToGo needs a login for everything: the store, prices and offers follow your delivery address. REMA 1000's search and offers need no login; its pickup times do.
 
+**A store that does not deliver to you.** Every tool uses all stores unless the call names some. Set `HANDLE_STORES` to the stores you use, and a call that names none uses only those:
+
+```sh
+claude mcp add handle -e HANDLE_STORES=bilkatogo,rema1000 -- uvx handle-mcp@latest
+```
+
+A call that names stores still wins. The error for a missing login says the same.
+
 **2. BilkaToGo:** choose home delivery (not pickup) once on bilkatogo.dk. The server reads the store and fees from your cart.
 
 **3. Add it to your MCP client.** Claude Code:
