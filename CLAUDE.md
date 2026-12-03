@@ -25,6 +25,7 @@ src/handle_mcp/
   candidates.py    the products per item the caller picks from, with flags
   match.py         words: does this product match the item?
   pricing.py       kroner: packs for the amount, offers, delivery day
+  units.py         pack words on a list line: "2 dåser" is 2 packs, never a search word
   nutrition.py     get_nutrition: read a Danish nutrition label ("0,13 g", "329 kJ / 78 Kcal")
   recipe_cart.py   add_recipe_to_cart: a recipe's products as absolute cart counts
   recipe_lines.py  list_recipes `ingredients` and `without`: each recipe in a list with its ingredient lines

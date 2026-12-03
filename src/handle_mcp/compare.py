@@ -43,6 +43,7 @@ from handle_mcp.match import (
 from handle_mcp.models import Product
 from handle_mcp.pricing import cost, multi_hint, packs, per_unit, pieces, too_much
 from handle_mcp.stores import StoreError
+from handle_mcp.units import plain
 
 SEARCH_LIMIT = 50  # cheap hits sit far down: tin 14 "hakkede tomater", chicken 30 "kyllingebryst"
 
@@ -224,7 +225,12 @@ async def quote(store: Any, items: list[str]) -> BasketQuote:
         note, on = get(info, "note"), _day(info)
     except (NotImplementedError, StoreError):
         note, on = None, None
-    lines = [best_match(item, await store.search(query(item), SEARCH_LIMIT), on) for item in items]
+    lines = []
+    for item in items:
+        asked_for = plain(item)[0]  # 'kikærter 2 dåser' is '2 x kikærter' (units.py)
+        line = best_match(asked_for, await store.search(query(asked_for), SEARCH_LIMIT), on)
+        line.item = item  # the caller finds its own line again
+        lines.append(line)
     terms = await store.terms()
     found = [ln for ln in lines if ln.product is not None]
     guesses = [ln for ln in found if ln.guess]

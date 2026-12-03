@@ -9,7 +9,7 @@ from typing import Annotated, Any, Literal
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
-from handle_mcp import compare, recipe_lines
+from handle_mcp import compare, recipe_lines, units
 from handle_mcp.app import (
     CATEGORY_RESULTS,
     MAX_CATEGORY_RESULTS,
@@ -264,4 +264,5 @@ async def compare_basket(
     if len(items) > MAX_ITEMS:
         raise ToolError(f"Højst {MAX_ITEMS} varer pr. liste.")
     quotes = await _each(_names(stores), lambda s: compare.quote(s, items))
-    return _out({"stores": quotes, **verdict(quotes)})
+    hints = units.notes(items)  # once, not per store: "2 dåser" was read as 2 packs
+    return _out({"stores": quotes, **verdict(quotes), **({"item_notes": hints} if hints else {})})
