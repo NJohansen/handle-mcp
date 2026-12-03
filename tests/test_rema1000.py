@@ -288,7 +288,7 @@ async def test_compare_says_pickup_and_missing_fee(fake):
     quote = await compare.quote(store, ["hakket oksekød 400 g"])
     assert quote.notes == [NOTE]  # no "Afhentning i None", no "ikke sat til hjemlevering"
     assert quote.delivery_mode == "pickup" and quote.fees == {}
-    assert quote.unknown_fee is None  # no Køb & Hent store chosen: shopping in the store, no fee
+    assert quote.unknown_fee == "pakkegebyret ved Køb & Hent"  # as the note says, store or not
     # "HK." is hakket, and the 35 % grønt blend loses to plain minced beef.
     assert quote.lines[0].product.name == "HK. OKSEKØD 15-18%"
 

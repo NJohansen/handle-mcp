@@ -206,5 +206,5 @@ class RemaPickupMixin:
         return StoreTerms(
             store=self.name, home_delivery=False, delivery_mode="pickup",
             pickup_store=pickup.name if pickup else None,
-            unknown_fee="pakkegebyret ved Køb & Hent" if pickup else None,
+            unknown_fee="pakkegebyret ved Køb & Hent",  # also with no such store chosen: NOTE
         )  # fmt: skip
