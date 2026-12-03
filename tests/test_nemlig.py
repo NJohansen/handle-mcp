@@ -952,8 +952,12 @@ async def test_settings_from_anonymous_offers_are_refetched_after_login(
     assert "/webapi/basket/GetBasket" in fake.paths()  # the household's zone and time now
 
 
-async def test_cart_still_needs_a_login(store, fake, no_login):
+async def test_cart_still_needs_a_login(store, fake, no_login, monkeypatch):
     with pytest.raises(registry.StoreError, match="Intet login til nemlig") as error:
         await store.get_cart()
-    hint = str(error.value).split("HANDLE_STORES=")[1]  # how to leave nemlig out
-    assert hint and "nemlig" not in hint
+    hint = str(error.value).split("HANDLE_STORES til dine butikker, fx ")[1]
+    assert hint and "nemlig" not in hint  # how to leave nemlig out
+    monkeypatch.setenv("HANDLE_STORES", "nemlig")  # asked for on purpose: no hint
+    with pytest.raises(registry.StoreError, match="Intet login til nemlig") as error:
+        await store.get_cart()
+    assert "HANDLE_STORES" not in str(error.value)
