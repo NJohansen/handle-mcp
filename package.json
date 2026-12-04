@@ -1,0 +1,13 @@
+{
+  "name": "handle-mcp-cloud",
+  "private": true,
+  "scripts": {
+    "deploy": "wrangler deploy"
+  },
+  "dependencies": {
+    "@cloudflare/containers": "^0.3.7"
+  },
+  "devDependencies": {
+    "wrangler": "^4"
+  }
+}

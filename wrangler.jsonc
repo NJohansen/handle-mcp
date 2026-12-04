@@ -1,0 +1,9 @@
+{
+  "name": "handle-mcp",
+  "main": "cloud/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "containers": [{ "class_name": "Handle", "image": "./Dockerfile", "max_instances": 1, "instance_type": "lite" }],
+  "durable_objects": { "bindings": [{ "name": "HANDLE", "class_name": "Handle" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Handle"] }],
+  "observability": { "enabled": true }
+}

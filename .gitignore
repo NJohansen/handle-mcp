@@ -19,3 +19,7 @@ captures/
 .DS_Store
 .idea/
 .vscode/
+
+# Cloudflare
+node_modules/
+.wrangler/
