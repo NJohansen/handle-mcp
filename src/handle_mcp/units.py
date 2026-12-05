@@ -17,7 +17,7 @@ from __future__ import annotations
 import math
 import re
 
-from handle_mcp.match import _AMOUNT, QTY_RE, _amount
+from handle_mcp.match import AMOUNT, QTY_RE, read_amount
 
 # One pack each. Singular and plural, and the short forms recipes use.
 PACKS = (
@@ -35,7 +35,7 @@ MEASURES = (
 
 # The number before the word: a range ("2-3"), else an amount as the matcher reads it ("1/2", "1½").
 _WORD_RE = re.compile(
-    rf"(?<![\w,./\-–])(?:(\d+)\s*[-–]\s*(\d+)|({_AMOUNT}))\s*("
+    rf"(?<![\w,./\-–])(?:(\d+)\s*[-–]\s*(\d+)|({AMOUNT}))\s*("
     + "|".join(PACKS + MEASURES)
     + r")\b\.?",
     re.IGNORECASE,
@@ -52,7 +52,7 @@ def plain(item: str) -> tuple[str, str | None]:
         return item, None
     _low, high, single, word = found.groups()
     word = word.lower()
-    value = _amount(single) if single else None
+    value = read_amount(single) if single else None
     if not high and not value:
         return item, None  # "1/0 dåse": not an amount
     number = int(high) if high else math.ceil(value)  # "2-3 dåser" is 3, "1/2 bundt" is 1

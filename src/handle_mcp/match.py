@@ -34,9 +34,9 @@ PIECES = ("stk", "rl")  # counted things: '2 x køkkenrulle' is 2 packs of rolls
 
 VULGAR = {"½": (1, 2), "⅓": (1, 3), "⅔": (2, 3), "¼": (1, 4), "¾": (3, 4), "⅛": (1, 8)}
 # An amount: "1 1/2", "1/2", "1½", "1 ½", "½", "1,5", "1.5" or "2". Recipes write fractions.
-_AMOUNT = rf"\d+ +\d+/\d+|\d+/\d+|(?:\d+ ?)?[{''.join(VULGAR)}]|\d+(?:[.,]\d+)?"
+AMOUNT = rf"\d+ +\d+/\d+|\d+/\d+|(?:\d+ ?)?[{''.join(VULGAR)}]|\d+(?:[.,]\d+)?"
 SIZE_RE = re.compile(
-    rf"(?:(\d+)\s*[x×]\s*)?({_AMOUNT})\s*(" + "|".join(UNITS) + r")\b", re.IGNORECASE
+    rf"(?:(\d+)\s*[x×]\s*)?({AMOUNT})\s*(" + "|".join(UNITS) + r")\b", re.IGNORECASE
 )
 
 # "m" without a dot too: nemlig writes "Mini frugtstænger m blåbær".
@@ -89,11 +89,11 @@ def parse_size(text: str | None) -> tuple[str, Decimal] | None:
         return None
     count, amount, unit = match.groups()
     base, factor = UNITS[unit.lower()]
-    value = _amount(amount)
+    value = read_amount(amount)
     return None if value is None else (base, value * factor * int(count or 1))
 
 
-def _amount(text: str) -> Decimal | None:
+def read_amount(text: str) -> Decimal | None:
     """'1 1/2' → 1.5, '½' → 0.5, '1,5' → 1.5. None for '1/0'."""
     whole, _, rest = text.strip().rpartition(" ") if "/" in text else ("", "", text)
     if rest[-1] in VULGAR:
