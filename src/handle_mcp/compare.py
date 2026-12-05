@@ -98,6 +98,12 @@ def best_match(item: str, products: list[Any], on: date | None = None) -> Basket
             others.append((-score(parse_item(item)[1], x, asked(item)), alt.line_total, alt))
     others.sort(key=lambda o: o[:2])
     line.candidates = candidates(item, line, [a for _s, _t, a in others])
+    if hint := NO_AMOUNT_RE.search(line.note or ""):  # about the line: said once, on the line
+        for c in line.candidates:
+            if hint.group() in c.get("note", ""):  # another wording stays on its candidate
+                c["note"] = " ".join(c["note"].replace(hint.group(), " ").split())
+                if not c["note"]:
+                    del c["note"]
     line.oeko = line.product is not None and is_oeko(line.product)
     return line
 

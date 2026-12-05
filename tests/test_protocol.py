@@ -62,6 +62,18 @@ async def test_write_tools_are_marked_and_never_order_or_pay():
 
 
 @pytest.mark.parametrize(("tool", "args"), CALLS, ids=[c[0] for c in CALLS])
+async def test_every_tool_answers_one_line_of_text_to_a_client_of_today(tool, args):
+    """No indentation (issue 213), and no structured copy of the same answer next to it."""
+    async with Client(server.mcp) as client:
+        assert all(t.output_schema is None for t in (await client.list_tools()).tools)
+        result = await client.call_tool(tool, args)
+    assert not result.is_error, result.content
+    text = "".join(c.text for c in result.content if c.type == "text")
+    assert "\n" not in text and isinstance(json.loads(text), dict)
+    assert result.structured_content is None
+
+
+@pytest.mark.parametrize(("tool", "args"), CALLS, ids=[c[0] for c in CALLS])
 async def test_every_tool_answers_json_without_personal_data(tool, args):
     async with Client(server.mcp, mode="legacy") as client:
         result = await client.call_tool(tool, args)

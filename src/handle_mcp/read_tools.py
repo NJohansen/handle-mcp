@@ -267,4 +267,9 @@ async def compare_basket(
         raise ToolError(f"Højst {MAX_ITEMS} varer pr. liste.")
     quotes = await _each(_names(stores), lambda s: compare.quote(s, items))
     hints = units.notes(items)  # once, not per store: "2 dåser" was read as 2 packs
-    return _out({"stores": quotes, **verdict(quotes), **({"item_notes": hints} if hints else {})})
+    answer = _out({"stores": quotes, **verdict(quotes), **({"item_notes": hints} if hints else {})})
+    for quote in answer["stores"].values():  # "Unknown facts are left out": 8 nulls per line
+        for line in quote.get("lines", []):
+            if line.get("product"):
+                line["product"] = {k: v for k, v in line["product"].items() if v is not None}
+    return answer
