@@ -111,7 +111,8 @@ def _tool(annotations: ToolAnnotations) -> Callable[[Callable], Callable]:
 
     def register(fn: Callable) -> Callable:
         counted = telemetry.counted(fn)
-        mcp.tool(annotations=annotations)(_one_line(counted))
+        # Text only: the wrapper answers a str, so no output schema may promise a dict.
+        mcp.tool(annotations=annotations, structured_output=False)(_one_line(counted))
         return counted  # Python callers (the tests) still get the dict
 
     return register
