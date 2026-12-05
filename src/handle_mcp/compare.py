@@ -46,7 +46,9 @@ from handle_mcp.pricing import cost, multi_hint, packs, per_unit, pieces, too_mu
 from handle_mcp.stores import StoreError
 from handle_mcp.units import plain
 
-NO_AMOUNT_RE = re.compile(r"Ingen mængde på listen: .*? Skriv en mængde, fx '1 kg'\.")
+# The hint on a line with no amount. One text: _counted() takes the same sentence off again.
+NO_AMOUNT = "Ingen mængde på listen: billigst {what}. Skriv en mængde, fx '1 kg'."
+NO_AMOUNT_RE = re.compile(".*?".join(re.escape(part) for part in NO_AMOUNT.split("{what}")))
 
 SEARCH_LIMIT = 50  # cheap hits sit far down: tin 14 "hakkede tomater", chicken 30 "kyllingebryst"
 
@@ -168,7 +170,7 @@ def _best(item: str, products: list[Any], on: date | None = None) -> BasketLine:
             note = " ".join(filter(None, [note, extra]))
     elif not size:
         what = f"{quantity} pakker" if quantity > 1 and produce else "pr. kg, l eller stk"
-        hint = f"Ingen mængde på listen: billigst {what}. Skriv en mængde, fx '1 kg'."
+        hint = NO_AMOUNT.format(what=what)
         note = " ".join(filter(None, [note, hint]))
     note = " ".join(filter(None, [note, multi_hint(product, count, on)]))
     until = get(product, "offer_until")

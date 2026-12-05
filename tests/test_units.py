@@ -2,7 +2,7 @@
 
 import pytest
 
-from handle_mcp import server
+from handle_mcp import compare, server
 from handle_mcp import stores as registry
 from handle_mcp.match import parse_item
 from handle_mcp.units import notes, plain
@@ -20,6 +20,7 @@ from tests.test_compare import Bilka, Nemlig
         ("kaffe 2 pk.", "2 x kaffe"),
         ("2 x tomater 1 dåse", "2 x tomater"),
         ("2 x tomater 3 dåser", "6 x tomater"),
+        ("ost 1 pakke 200 g", "ost 200 g"),  # the weight stays for the matcher
         ("persille 1/2 bundt", "persille"),  # part of a pack is a whole pack
         ("persille ½ bundt", "persille"),
         ("kokosmælk 1½ dåse", "2 x kokosmælk"),
@@ -61,6 +62,7 @@ def test_a_kitchen_measure_is_one_pack(item):
         "toiletpapir 8 ruller",
         "2 dåser",  # nothing left to search for
         "tomater 1/0 dåse",  # not an amount
+        "tomater 0 dåser",  # no packs: the human wrote it, the note cannot guess
     ],
 )
 def test_other_lines_are_left_alone(item):
@@ -96,3 +98,13 @@ async def test_a_counted_line_never_says_no_amount(monkeypatch):
 async def test_no_pack_word_no_item_notes(monkeypatch):
     monkeypatch.setattr(registry, "STORES", {"nemlig": Nemlig, "bilkatogo": Bilka})
     assert "item_notes" not in await server.compare_basket(["rugbrød"])
+
+
+@pytest.mark.parametrize("what", ["pr. kg, l eller stk", "2 pakker"])
+def test_the_no_amount_hint_and_its_strip_are_one_text(what):
+    """Both are built from compare.NO_AMOUNT: a new wording cannot bring the hint back."""
+    hint = compare.NO_AMOUNT.format(what=what)
+    assert compare._counted(f"Usikkert match. Tjek varen. {hint} Tilbud 3 for 48 kr.") == (
+        "Usikkert match. Tjek varen. Tilbud 3 for 48 kr."
+    )
+    assert compare._counted(hint) is None
