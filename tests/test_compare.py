@@ -414,6 +414,19 @@ async def test_guess_total_is_numeric_over_mcp(monkeypatch):
     assert "kyllingelår" in quote["notes"][0]
 
 
+async def test_the_answer_over_mcp_is_one_line_with_no_empty_product_facts(monkeypatch):
+    """A weekly list was 223.000 characters: a fifth was indentation (issue 213)."""
+    monkeypatch.setattr(registry, "STORES", {"guess": GuessStore})
+    async with Client(server.mcp, mode="legacy") as client:
+        result = await client.call_tool(
+            "compare_basket", {"items": ["kyllingelår"], "stores": ["guess"]}
+        )
+    text = "".join(c.text for c in result.content if c.type == "text")
+    assert "\n" not in text and '": ' not in text and "å" in text  # one line, Danish as written
+    product = json.loads(text)["stores"]["guess"]["lines"][0]["product"]
+    assert product["id"] and None not in product.values()
+
+
 def test_singular_and_plural_match():
     line = best_match("bananer", [p("x", "b", "Banan øko.", "3.00", "1 stk")])
     assert line.product.id == "b" and line.sure  # singular and plural are the same product
