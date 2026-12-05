@@ -20,6 +20,13 @@ from tests.test_compare import Bilka, Nemlig
         ("kaffe 2 pk.", "2 x kaffe"),
         ("2 x tomater 1 dåse", "2 x tomater"),
         ("2 x tomater 3 dåser", "6 x tomater"),
+        ("persille 1/2 bundt", "persille"),  # part of a pack is a whole pack
+        ("persille ½ bundt", "persille"),
+        ("kokosmælk 1½ dåse", "2 x kokosmælk"),
+        ("fløde 1 1/2 karton", "2 x fløde"),
+        ("tomater 1,5 dåse", "2 x tomater"),
+        ("kikærter 2-3 dåser", "3 x kikærter"),  # a range takes the most
+        ("kikærter 2 – 3 dåser", "3 x kikærter"),
     ],
 )
 def test_a_pack_word_is_a_count_of_packs(item, clean):
@@ -53,6 +60,7 @@ def test_a_kitchen_measure_is_one_pack(item):
         "mælk 1,5 l",
         "toiletpapir 8 ruller",
         "2 dåser",  # nothing left to search for
+        "tomater 1/0 dåse",  # not an amount
     ],
 )
 def test_other_lines_are_left_alone(item):
