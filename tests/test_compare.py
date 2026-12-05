@@ -840,7 +840,19 @@ def test_candidates_let_the_caller_swap():
     line = best_match("bananer", [shallot, banana, cheap])
     ids = [a["id"] for a in line.candidates[1:]]
     assert line.product.id not in ids and len(ids) == 2
-    assert {"id", "name", "size", "quantity", "line_total", "note"} <= set(line.candidates[1:][0])
+    assert {"id", "name", "size", "quantity", "line_total"} <= set(line.candidates[1:][0])
+
+
+def test_the_no_amount_hint_stands_once_on_the_line_and_other_notes_stay():
+    """Seen live: the same sentence on all 5 candidates was a quarter of them (issue 213)."""
+    fits = p("x", "a", "Bananer", "3.00", "1 stk")
+    blend = p("x", "b", "Bananer m. 50% æble", "2.00", "1 stk")
+    line = best_match("bananer", [fits, blend, p("x", "c", "Bananer øko", "4.00", "1 stk")])
+    assert "Ingen mængde på listen" in line.note  # the line still says it
+    notes = [c.get("note", "") for c in line.candidates]
+    assert not any("Ingen mængde" in n for n in notes)  # no candidate repeats it
+    assert any("Tjek varen" in n for n in notes)  # what is about one product stays on it
+    assert all("note" not in c or c["note"] for c in line.candidates)  # no empty note
 
 
 def test_candidates_skip_store_guesses():

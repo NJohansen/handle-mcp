@@ -26,7 +26,7 @@ Every product from `search_products` and `list_offers` has the same fields. Thre
 | `offer_until` (last day of the offer, ISO date) | from `search_products`; nemlig's offer lists (`list_offers`) do not say, so `null` | always `null`: BilkaToGo does not say | always, from the price period |
 | `price_over_limit` (price per pack above `max_per_order`) | `null` | `null` | when REMA states a price above the offer limit |
 
-`compare_basket` candidates and the `product` on each line list only the facts that are known, to stay short: a fact that is not there is not known. Every tool answers JSON on one line.
+`compare_basket` candidates and the `product` on each line list only the facts that are known, to stay short: a fact that is not there is not known. The hint that a line has no amount stands once, in the line's `note`, not on each candidate. Every tool answers JSON on one line.
 
 What it can **never** do: place an order, pay, read cards, choose a delivery time or change the address. That code does not exist, and a test fails if it shows up. See [ADR 0001](adr/0001-the-human-always-pays.md).
 
