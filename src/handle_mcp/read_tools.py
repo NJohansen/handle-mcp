@@ -42,7 +42,7 @@ async def search_products(
     ] = "relevance",
 ) -> dict:
     """Search products in one or more stores. Returns price, price per kg/l, offers and EAN when
-    known. Stores rank by relevance and put cheap products far down: when the human asks for the
+    known, and use_by: the pack's last date when the store writes one (nemlig only). Stores rank by relevance and put cheap products far down: when the human asks for the
     cheapest, use sort="unit_price" (per kg/l/stk) or "price". For a whole shopping list, use
     compare_basket."""
     limit = max(1, min(limit, MAX_RESULTS))
@@ -206,7 +206,7 @@ async def list_offers(
     offer_text (multi-buy, max per customer) and campaign (the store's name for the offer). A
     product on two lists is shown once. A list the store fails to send is left out (see the
     server log). Free gifts have price 0, max_per_order and their own product id, and are not
-    cut by `limit`."""
+    cut by `limit`. use_by is the pack's last date (nemlig only, else null)."""
     if offset and category is None:
         raise ToolError("offset kræver en category.")
     offset = offset or 0

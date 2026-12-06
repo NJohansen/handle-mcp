@@ -1252,4 +1252,5 @@ def test_a_short_date_is_shown_and_never_moves_the_product():
     line = best_match("hakket kyllingekød 400 g", [short, fresh])
     assert line.product.id == "s" and line.sure
     assert line.candidates[0]["use_by"] == date(2026, 12, 4)
+    assert line.product.use_by == date(2026, 12, 4)  # the line's product is the Product itself
     assert "use_by" not in line.candidates[1]  # unknown is left out
