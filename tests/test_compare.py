@@ -414,6 +414,19 @@ async def test_guess_total_is_numeric_over_mcp(monkeypatch):
     assert "kyllingelår" in quote["notes"][0]
 
 
+async def test_the_answer_over_mcp_is_one_line_with_no_empty_product_facts(monkeypatch):
+    """A weekly list was 223.000 characters: a fifth was indentation (issue 213)."""
+    monkeypatch.setattr(registry, "STORES", {"guess": GuessStore})
+    async with Client(server.mcp, mode="legacy") as client:
+        result = await client.call_tool(
+            "compare_basket", {"items": ["kyllingelår"], "stores": ["guess"]}
+        )
+    text = "".join(c.text for c in result.content if c.type == "text")
+    assert "\n" not in text and '": ' not in text and "å" in text  # one line, Danish as written
+    product = json.loads(text)["stores"]["guess"]["lines"][0]["product"]
+    assert product["id"] and None not in product.values()
+
+
 def test_singular_and_plural_match():
     line = best_match("bananer", [p("x", "b", "Banan øko.", "3.00", "1 stk")])
     assert line.product.id == "b" and line.sure  # singular and plural are the same product
@@ -827,7 +840,25 @@ def test_candidates_let_the_caller_swap():
     line = best_match("bananer", [shallot, banana, cheap])
     ids = [a["id"] for a in line.candidates[1:]]
     assert line.product.id not in ids and len(ids) == 2
-    assert {"id", "name", "size", "quantity", "line_total", "note"} <= set(line.candidates[1:][0])
+    assert {"id", "name", "size", "quantity", "line_total"} <= set(line.candidates[1:][0])
+
+
+def test_a_line_with_nothing_to_say_has_no_note():
+    """Seen live at REMA: "note": "" on the line and on every candidate."""
+    line = best_match("mælk 1 l", [p("x", "m", "Mælk", "10.00", "1 l")])
+    assert line.sure and line.note is None and "note" not in line.candidates[0]
+
+
+def test_the_no_amount_hint_stands_once_on_the_line_and_other_notes_stay():
+    """Seen live: the same sentence on all 5 candidates was a quarter of them (issue 213)."""
+    fits = p("x", "a", "Bananer", "3.00", "1 stk")
+    blend = p("x", "b", "Bananer m. 50% æble", "2.00", "1 stk")
+    line = best_match("bananer", [fits, blend, p("x", "c", "Bananer øko", "4.00", "1 stk")])
+    assert "Ingen mængde på listen" in line.note  # the line still says it
+    notes = [c.get("note", "") for c in line.candidates]
+    assert not any("Ingen mængde" in n for n in notes)  # no candidate repeats it
+    assert any("Tjek varen" in n for n in notes)  # what is about one product stays on it
+    assert all("note" not in c or c["note"] for c in line.candidates)  # no empty note
 
 
 def test_candidates_skip_store_guesses():

@@ -8,6 +8,8 @@ entry point: no module imports it.
 from __future__ import annotations
 
 import asyncio
+import functools
+import json
 import logging
 import os
 from collections.abc import Awaitable, Callable
@@ -106,7 +108,26 @@ def _persons(persons: int | None) -> int | None:
 
 def _tool(annotations: ToolAnnotations) -> Callable[[Callable], Callable]:
     """`mcp.tool`, and count the day's first tool call (telemetry.counted)."""
-    return lambda fn: mcp.tool(annotations=annotations)(telemetry.counted(fn))
+
+    def register(fn: Callable) -> Callable:
+        counted = telemetry.counted(fn)
+        # Text only: the wrapper answers a str, so no output schema may promise a dict.
+        mcp.tool(annotations=annotations, structured_output=False)(_one_line(counted))
+        return counted  # Python callers (the tests) still get the dict
+
+    return register
+
+
+def _one_line(fn: Callable) -> Callable:
+    """The answer as JSON on one line. The MCP library indents a dict by two spaces: on a
+    long basket a fifth of the answer was spaces, and clients refuse an answer that is too long."""
+
+    @functools.wraps(fn)
+    async def wrapper(*args: Any, **kwargs: Any) -> str:
+        answer = await fn(*args, **kwargs)
+        return json.dumps(answer, ensure_ascii=False, separators=(",", ":"))
+
+    return wrapper
 
 
 def _out(value: Any) -> dict[str, Any]:
