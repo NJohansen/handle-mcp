@@ -843,6 +843,12 @@ def test_candidates_let_the_caller_swap():
     assert {"id", "name", "size", "quantity", "line_total"} <= set(line.candidates[1:][0])
 
 
+def test_a_line_with_nothing_to_say_has_no_note():
+    """Seen live at REMA: "note": "" on the line and on every candidate."""
+    line = best_match("mælk 1 l", [p("x", "m", "Mælk", "10.00", "1 l")])
+    assert line.sure and line.note is None and "note" not in line.candidates[0]
+
+
 def test_the_no_amount_hint_stands_once_on_the_line_and_other_notes_stay():
     """Seen live: the same sentence on all 5 candidates was a quarter of them (issue 213)."""
     fits = p("x", "a", "Bananer", "3.00", "1 stk")

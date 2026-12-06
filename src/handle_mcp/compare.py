@@ -178,7 +178,7 @@ def _best(item: str, products: list[Any], on: date | None = None) -> BasketLine:
         what = f"{quantity} pakker" if quantity > 1 and produce else "pr. kg, l eller stk"
         hint = NO_AMOUNT.format(what=what)
         note = " ".join(filter(None, [note, hint]))
-    note = " ".join(filter(None, [note, multi_hint(product, count, on)]))
+    note = " ".join(filter(None, [note, multi_hint(product, count, on)])) or None  # never ""
     until = get(product, "offer_until")
     if on and until and on > until and get(product, "before_price"):
         note = " ".join(filter(None, [note, f"Tilbuddet slutter {until:%d/%m}, før levering."]))
