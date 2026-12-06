@@ -48,6 +48,7 @@ from handle_mcp.units import plain
 
 # The hint on a line with no amount. One text: _counted() takes the same sentence off again.
 NO_AMOUNT = "Ingen mængde på listen: billigst {what}. Skriv en mængde, fx '1 kg'."
+PRICE_ONLY = "{n} varer passer lige godt på navnet: valgt på pris. Tjek kandidaterne."
 NO_AMOUNT_RE = re.compile(".*?".join(re.escape(part) for part in NO_AMOUNT.split("{what}")))
 
 SEARCH_LIMIT = 50  # cheap hits sit far down: tin 14 "hakkede tomater", chicken 30 "kyllingebryst"
@@ -158,6 +159,9 @@ def _best(item: str, products: list[Any], on: date | None = None) -> BasketLine:
     is_mixed = fit[-1] == 1  # mixed() is always last in fit
     sure = neg_score == -1.0 and size_rank == 0 and not over and not is_mixed
     sure = sure and not UNCERTAIN_ITEM_RE.search(item)
+    # No amount and several products fit equally well: the price alone chose ('dild': a snaps).
+    alike = sum(r[:2] == (-1.0, fit) for r in ranked) if sure and not size else 1
+    sure = sure and alike == 1
     note = None
     if over:
         note = f"Anden størrelse: {count} x {get(product, 'size') or get(product, 'name')}."
@@ -166,7 +170,7 @@ def _best(item: str, products: list[Any], on: date | None = None) -> BasketLine:
     elif is_mixed:
         note = f"Blandingsvare: {get(product, 'name')}. Tjek varen."
     elif not sure:
-        note = "Usikkert match. Tjek varen."
+        note = PRICE_ONLY.format(n=alike) if alike > 1 else "Usikkert match. Tjek varen."
     elif size and count != quantity:
         note = f"{count} x {get(product, 'size') or 'pakke'} for at nå mængden."
     have = pack_size(product)
