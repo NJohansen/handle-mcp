@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+from datetime import date
 from decimal import Decimal
 from typing import Any
 
@@ -98,6 +99,18 @@ def category_offer(p: dict, block: str | None) -> Product | None:
     return offer_product(p, block or own or "Tilbud")
 
 
+USE_BY = re.compile(r"(?:Sidste anv\. dato|Bedst før): (\d{2})-(\d{2})-(\d{4})")
+
+
+def use_by(text: str | None) -> date | None:
+    """'400 g / Rose / Sidste anv. dato: 04-12-2026': the pack's last date, or None."""
+    found = USE_BY.search(text or "")
+    try:
+        return date(int(found[3]), int(found[2]), int(found[1])) if found else None
+    except ValueError:  # a date that does not exist: unknown, not a guess
+        return None
+
+
 def offer_product(p: dict, campaign: str) -> Product | None:
     """One product from a list, or None if it is not cheaper than its normal price."""
     price = Decimal(int(p["price"])) / 100  # no price: format change, never "Gratis"
@@ -122,6 +135,7 @@ def offer_product(p: dict, campaign: str) -> Product | None:
         name=p.get("title", ""),
         price=price,
         size=p.get("description") or None,
+        use_by=use_by(p.get("description")),
         unit_price=_kr(per_unit.get("value")),
         unit=UNITS.get(per_unit.get("unitType")),
         on_offer=True,

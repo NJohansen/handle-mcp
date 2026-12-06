@@ -27,6 +27,7 @@ class Product:
     campaign: str | None = None  # the store's offer list, e.g. "Priskup", "Skarp pris", "Gratis"
     max_per_order: int | None = None  # offer limit, e.g. 1 for a free gift
     price_over_limit: Decimal | None = None  # price per pack above the offer limit
+    use_by: date | None = None  # the pack's last date, when the store says it (ADR 0020)
 
 
 @dataclass

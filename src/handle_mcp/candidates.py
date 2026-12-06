@@ -66,6 +66,7 @@ def brief(item: str, line: Any, suggested: bool = False) -> dict[str, Any]:
         "unit_price": get(p, "unit_price"),  # per kg, l or stk, from the store
         "unit": get(p, "unit"),
         "offer_text": get(p, "offer_text"),
+        "use_by": get(p, "use_by"),  # the pack's last date: the caller knows the meal's day
         "category": get(p, "category"),  # 'Konserves': a human (and the live list) sees canned
         "oeko": is_oeko(p),
         "note": line.note,

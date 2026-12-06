@@ -961,3 +961,23 @@ async def test_cart_still_needs_a_login(store, fake, no_login, monkeypatch):
     with pytest.raises(registry.StoreError, match="Intet login til nemlig") as error:
         await store.get_cart()
     assert "HANDLE_STORES" not in str(error.value)
+
+
+def test_the_last_date_in_the_size_text_is_use_by():
+    from datetime import date
+
+    from handle_mcp.stores.nemlig.offers import use_by
+
+    assert use_by("400 g / Rose / Sidste anv. dato: 04-12-2026") == date(2026, 12, 4)
+    assert use_by("80 g / 3-Stjernet / Bedst før: 10-11-2026") == date(2026, 11, 10)
+    assert use_by("500 g / Rose") is None
+    assert use_by(None) is None
+    assert use_by("Bedst før: 31-02-2026") is None  # no such day: unknown, never a guess
+
+
+async def test_search_gives_use_by_from_the_real_capture(store):
+    """Captured 2026-11-03: one kyllingebryst hit says 'Bedst før: 10-11-2026'."""
+    products = await store.search("kyllingebryst", 40)
+    dated = [x for x in products if x.use_by]
+    assert [str(x.use_by) for x in dated] == ["2026-11-10"]
+    assert "Bedst før" in dated[0].size  # the store's own text stays as it is
