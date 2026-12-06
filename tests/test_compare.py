@@ -843,6 +843,33 @@ def test_candidates_let_the_caller_swap():
     assert {"id", "name", "size", "quantity", "line_total"} <= set(line.candidates[1:][0])
 
 
+@pytest.mark.parametrize(
+    ("item", "wrong", "right"),
+    [  # seen live, all three were `sure: true` with the wrong product first
+        ("dild", ("Bornholmer Dild Snaps (32%)", "69.95", "0,50 l"), ("Dild", "10.00", "7 cm pt.")),
+        ("hvidløg", ("NAANBRØD, HVIDLØG", "12.20", "260 g"), ("ØKO. HVIDLØG", "4.00", "1 stk")),
+        (
+            "2 x kikærter",
+            ("Fusilli af majs og kikærter", "14.25", "500 g"),
+            ("Kikærter", "7.70", "240 g"),
+        ),
+    ],
+)
+def test_no_amount_and_several_names_that_fit_is_never_sure(item, wrong, right):
+    """The price alone chose: the line says so, and the right product is a candidate."""
+    line = best_match(item, [p("x", "w", *wrong), p("x", "r", *right)])
+    assert not line.sure and "2 varer passer lige godt på navnet" in line.note
+    assert {c["id"] for c in line.candidates} == {"w", "r"}
+
+
+def test_one_name_that_fits_or_an_amount_on_the_line_stays_sure():
+    only = [p("x", "d", "Dild", "10.00", "1 stk"), p("x", "o", "Persille", "9.00", "1 stk")]
+    assert best_match("dild", only).sure  # nothing else fits the name
+    milk = [p("x", "a", "Mælk", "10.00", "1 l"), p("x", "b", "Mælk øko", "12.00", "1 l")]
+    line = best_match("mælk 1 l", milk)
+    assert line.sure and "passer lige godt" not in (line.note or "")  # the amount chose
+
+
 def test_a_line_with_nothing_to_say_has_no_note():
     """Seen live at REMA: "note": "" on the line and on every candidate."""
     line = best_match("mælk 1 l", [p("x", "m", "Mælk", "10.00", "1 l")])
