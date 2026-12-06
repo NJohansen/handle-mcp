@@ -92,7 +92,7 @@
  },
  {
   "name": "compare_basket",
-  "description": "Price a shopping list in each store, e.g. [\"2 x letmælk 1 l\", \"rugbrød\", \"æg 10 stk\"].\nWrite the amount you need (\"fior di latte 300 g\"), not a pack size. Units: g, kg, ml, cl, dl,\nl, stk, ruller, or a count first (\"2 x\"). \"2 dåser\", \"1 flaske\" or \"1 bundt\" is read as that\nmany packs and \"item_notes\" says so: write a weight or volume when you know it. Returns per\nitem a suggested product and up to 5 \"candidates\" (the suggestion first, one øko when found) with\nthe cost for the amount and flags: name_match, size_fits, prepared (cold cuts, smoked,\nbreaded), processed (frost/konserves), blend, oeko. The suggestion is a guess by word rules:\npick the candidate that fits the user. \"sure\" false: the code could not tell, so read the\nnames and pick; ask the human when you cannot tell either or none fits (search_products\nfinds more). Unknown facts and false flags are left out. Also total incl.\nfees and minimum order met. Only reads: use set_cart_quantities with the chosen ids after.",
+  "description": "Price a shopping list in each store, e.g. [\"2 x letmælk 1 l\", \"rugbrød\", \"æg 10 stk\"].\nWrite the amount you need (\"fior di latte 300 g\"), not a pack size. Units: g, kg, ml, cl, dl,\nl, stk, ruller, or a count first (\"2 x\"). \"2 dåser\", \"1 flaske\" or \"1 bundt\" is read as that\nmany packs and \"item_notes\" says so: write a weight or volume when you know it. Returns per\nitem a suggested product and up to 5 \"candidates\" (the suggestion first, one øko when found) with\nthe cost for the amount and flags: name_match, size_fits, prepared (cold cuts, smoked,\nbreaded), processed (frost/konserves), blend, oeko. The suggestion is a guess by word rules:\npick the candidate that fits the user. \"sure\" false: the code could not tell, so read the\nnames and pick; ask the human when you cannot tell either or none fits (search_products\nfinds more). \"use_by\" is the pack's last date (nemlig only): check it against the delivery\nday and the day of the meal. Unknown facts and false flags are left out. Also total incl.\nfees and minimum order met. Only reads: use set_cart_quantities with the chosen ids after.",
   "inputSchema": {
    "properties": {
     "items": {
@@ -354,7 +354,7 @@
  },
  {
   "name": "list_offers",
-  "description": "List this week's offers in each store, also items you would not search for. For one\nnamed product, use search_products.\nWithout `category`, a first look only: nemlig's Skarp pris, Priskup, Dagstilbud, Undgå\nmadspild and gifts; the first of BilkaToGo's offers; REMA 1000's leaflet (Avisvarer). For a\nmeal plan or a shopping list, call once per `category` you buy from: every offer in it, in\neach store. A category can hold more than `limit` offers: ask again with `offset` raised\nby `limit` until a store gives fewer than `limit`. A `limit` over 60 is read as 60.\nEach product has price, before_price and offer_until (null when the store does not say),\noffer_text (multi-buy, max per customer) and campaign (the store's name for the offer). A\nproduct on two lists is shown once. A list the store fails to send is left out (see the\nserver log). Free gifts have price 0, max_per_order and their own product id, and are not\ncut by `limit`.",
+  "description": "List this week's offers in each store, also items you would not search for. For one\nnamed product, use search_products.\nWithout `category`, a first look only: nemlig's Skarp pris, Priskup, Dagstilbud, Undgå\nmadspild and gifts; the first of BilkaToGo's offers; REMA 1000's leaflet (Avisvarer). For a\nmeal plan or a shopping list, call once per `category` you buy from: every offer in it, in\neach store. A category can hold more than `limit` offers: ask again with `offset` raised\nby `limit` until a store gives fewer than `limit`. A `limit` over 60 is read as 60.\nEach product has price, before_price and offer_until (null when the store does not say),\noffer_text (multi-buy, max per customer) and campaign (the store's name for the offer). A\nproduct on two lists is shown once. A list the store fails to send is left out (see the\nserver log). Free gifts have price 0, max_per_order and their own product id, and are not\ncut by `limit`. use_by is the pack's last date (nemlig only, else null).",
   "inputSchema": {
    "properties": {
     "stores": {
@@ -525,7 +525,7 @@
  },
  {
   "name": "search_products",
-  "description": "Search products in one or more stores. Returns price, price per kg/l, offers and EAN when\nknown. Stores rank by relevance and put cheap products far down: when the human asks for the\ncheapest, use sort=\"unit_price\" (per kg/l/stk) or \"price\". For a whole shopping list, use\ncompare_basket.",
+  "description": "Search products in one or more stores. Returns price, price per kg/l, offers and EAN when\nknown, and use_by: the pack's last date when the store writes one (nemlig only). Stores rank by\nrelevance and put cheap products far down: when the human asks for the cheapest, use\nsort=\"unit_price\" (per kg/l/stk) or \"price\". For a whole shopping list, use compare_basket.",
   "inputSchema": {
    "properties": {
     "query": {

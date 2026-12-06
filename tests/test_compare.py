@@ -1237,3 +1237,20 @@ def test_a_guess_is_still_the_suggestion_marked_no_name_match():
     line = best_match("pasta", [p("x", "pe", "Penne", "10.00", "500 g")])
     assert line.guess and len(line.candidates) == 1
     assert line.candidates[0]["suggested"] and line.candidates[0]["name_match"] == "none"
+
+
+def test_a_short_date_is_shown_and_never_moves_the_product():
+    """ADR 0020: the caller knows the day of the meal, the code does not."""
+    from dataclasses import replace
+    from datetime import date
+
+    short = replace(
+        p("x", "s", "Hakket kyllingekød 7-10%", "20.00", "400 g / Sidste anv. dato: 04-12-2026"),
+        use_by=date(2026, 12, 4),
+    )
+    fresh = p("x", "f", "Hakket kyllingekød 3-7%", "35.00", "400 g")
+    line = best_match("hakket kyllingekød 400 g", [short, fresh])
+    assert line.product.id == "s" and line.sure
+    assert line.candidates[0]["use_by"] == date(2026, 12, 4)
+    assert line.product.use_by == date(2026, 12, 4)  # the line's product is the Product itself
+    assert "use_by" not in line.candidates[1]  # unknown is left out

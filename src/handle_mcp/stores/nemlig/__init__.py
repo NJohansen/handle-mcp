@@ -31,7 +31,7 @@ from handle_mcp.stores import NotFound, StoreError, expired, has_login, load_log
 from handle_mcp.stores._http import request
 from handle_mcp.stores.nemlig.delivery import DK, DeliveryMixin, _money, _open_slot, _time
 from handle_mcp.stores.nemlig.nutrition import NutritionMixin
-from handle_mcp.stores.nemlig.offers import OffersMixin
+from handle_mcp.stores.nemlig.offers import OffersMixin, use_by
 from handle_mcp.stores.nemlig.recipes import RecipesMixin
 
 log = logging.getLogger(__name__)
@@ -347,6 +347,7 @@ class NemligStore(RecipesMixin, OffersMixin, DeliveryMixin, NutritionMixin):
             price=normal if pay is None else pay,
             brand=hit.get("Brand") or None,
             size=hit.get("Description") or None,
+            use_by=use_by(hit.get("Description")),
             unit_price=_money(campaign.get("CampaignUnitPrice"))
             if pay is not None
             else _money(hit.get("UnitPriceCalc")),
