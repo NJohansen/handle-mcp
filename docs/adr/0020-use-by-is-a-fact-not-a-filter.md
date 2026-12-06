@@ -20,5 +20,5 @@ as part of a text nobody reads as a date.
 ## Why
 
 A short date is a good buy for dinner tonight and a bad one for next week. A rule in the
-code would be wrong for one of them. This is the same line as ADR 0017 and 0019: the code
+code would be wrong for one of them. This is the same line as ADR 0019: the code
 gives facts, the caller picks.
