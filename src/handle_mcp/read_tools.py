@@ -42,9 +42,9 @@ async def search_products(
     ] = "relevance",
 ) -> dict:
     """Search products in one or more stores. Returns price, price per kg/l, offers and EAN when
-    known, and use_by: the pack's last date when the store writes one (nemlig only). Stores rank by relevance and put cheap products far down: when the human asks for the
-    cheapest, use sort="unit_price" (per kg/l/stk) or "price". For a whole shopping list, use
-    compare_basket."""
+    known, and use_by: the pack's last date when the store writes one (nemlig only). Stores rank by
+    relevance and put cheap products far down: when the human asks for the cheapest, use
+    sort="unit_price" (per kg/l/stk) or "price". For a whole shopping list, use compare_basket."""
     limit = max(1, min(limit, MAX_RESULTS))
     return _out(await _each(_names(stores), lambda s: compare.search(s, query, limit, sort)))
 

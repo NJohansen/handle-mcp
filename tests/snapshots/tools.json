@@ -525,7 +525,7 @@
  },
  {
   "name": "search_products",
-  "description": "Search products in one or more stores. Returns price, price per kg/l, offers and EAN when\nknown, and use_by: the pack's last date when the store writes one (nemlig only). Stores rank by relevance and put cheap products far down: when the human asks for the\ncheapest, use sort=\"unit_price\" (per kg/l/stk) or \"price\". For a whole shopping list, use\ncompare_basket.",
+  "description": "Search products in one or more stores. Returns price, price per kg/l, offers and EAN when\nknown, and use_by: the pack's last date when the store writes one (nemlig only). Stores rank by\nrelevance and put cheap products far down: when the human asks for the cheapest, use\nsort=\"unit_price\" (per kg/l/stk) or \"price\". For a whole shopping list, use compare_basket.",
   "inputSchema": {
    "properties": {
     "query": {
