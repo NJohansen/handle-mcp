@@ -100,6 +100,18 @@ def test_the_banner_and_a_frame_go_to_stderr_only(capsys):
         assert line in out.err
 
 
+@pytest.mark.parametrize(("columns", "fancy"), [(66, True), (65, False), (40, False)])
+def test_a_terminal_narrower_than_a_frame_gets_plain_text(monkeypatch, columns, fancy):
+    """Issue 230: on a phone the frame did not fit, and the login showed only "Window too small"."""
+    monkeypatch.setattr(tui.sys.stdin, "isatty", lambda: True)
+    monkeypatch.setattr(tui, "color", lambda: True)
+    console = type(
+        "Console", (), {"width": columns}
+    )  # rich takes a column off in the old Windows console
+    monkeypatch.setattr(tui, "_console", console)
+    assert tui.fancy() is fancy
+
+
 def test_the_body_is_the_question_without_its_title_and_indent():
     plain = [line.strip() for line in question.QUESTION.splitlines()[3:]]
     assert [line.strip() for line in question.body().splitlines()] == plain
