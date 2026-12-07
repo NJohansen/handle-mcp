@@ -39,7 +39,7 @@ async def request(
     client: httpx.AsyncClient, method: str, url: str, store: str, **kwargs: Any
 ) -> httpx.Response:
     """Send the request. `store` is the name in error messages, e.g. "nemlig.com"."""
-    kwargs["headers"] = {"User-Agent": USER_AGENT} | dict(kwargs.get("headers") or {})
+    kwargs["headers"] = dict(kwargs.get("headers") or {}) | {"User-Agent": USER_AGENT}
     for attempt in range(RETRIES + 1):
         try:
             resp = await client.request(method, url, **kwargs)
