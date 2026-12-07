@@ -132,7 +132,6 @@ class NemligStore(RecipesMixin, OffersMixin, DeliveryMixin, NutritionMixin):
             "Version": APP_VERSION,
             "X-Correlation-Id": str(uuid.uuid4()),
             "Referer": f"{BASE}/",
-            "User-Agent": "Mozilla/5.0 (handle-mcp)",
         }
         if self._bearer:
             headers["Authorization"] = f"Bearer {self._bearer}"

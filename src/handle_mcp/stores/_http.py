@@ -3,12 +3,15 @@ need one request per product.
 
 Retry only on timeout, network errors, 429 and 5xx. Safe because every write sets an
 absolute quantity. Anything else is the store's own answer and goes back to the caller.
+
+Every request says who sends it: USER_AGENT (ADR 0021).
 """
 
 from __future__ import annotations
 
 import asyncio
 from collections.abc import Awaitable, Callable
+from importlib.metadata import PackageNotFoundError, version
 from typing import Any
 
 import httpx
@@ -16,6 +19,17 @@ import httpx
 from handle_mcp.models import ProductNutrition
 from handle_mcp.stores import NotFound, StoreError
 
+
+def _user_agent() -> str:
+    try:
+        v = version("handle-mcp")
+    except PackageNotFoundError:
+        v = "unknown"
+    return f"Mozilla/5.0 (compatible; handle-mcp/{v}; +https://handlemcp.dk)"
+
+
+# The same name to every store, so a store can count this traffic or stop it with one rule.
+USER_AGENT = _user_agent()
 RETRIES = 2  # extra attempts
 RETRYABLE = (httpx.TimeoutException, httpx.NetworkError, httpx.RemoteProtocolError)
 AT_ONCE = 5  # per_product: calls in flight to one store, kind and quick enough
@@ -25,6 +39,7 @@ async def request(
     client: httpx.AsyncClient, method: str, url: str, store: str, **kwargs: Any
 ) -> httpx.Response:
     """Send the request. `store` is the name in error messages, e.g. "nemlig.com"."""
+    kwargs["headers"] = {"User-Agent": USER_AGENT} | dict(kwargs.get("headers") or {})
     for attempt in range(RETRIES + 1):
         try:
             resp = await client.request(method, url, **kwargs)

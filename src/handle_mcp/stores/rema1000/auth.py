@@ -23,7 +23,7 @@ from urllib.parse import unquote
 import httpx
 
 from handle_mcp.stores import StoreError, expired, load_login, save_session
-from handle_mcp.stores._http import RETRYABLE, request
+from handle_mcp.stores._http import RETRYABLE, USER_AGENT, request
 
 log = logging.getLogger(__name__)
 
@@ -38,6 +38,7 @@ CALLBACK = "/api/auth/callback/rema"  # where the login ends on the site: it set
 KEPT = ("access_token", "refresh_token", "api_session", "AWSALB", "AWSALBCORS")
 NAME = "REMA 1000"
 HEADERS = {
+    "User-Agent": USER_AGENT,  # the two calls here that do not go through request()
     "Accept": "application/json",
     "X-Device": "web",
     "X-Locale": "da",
