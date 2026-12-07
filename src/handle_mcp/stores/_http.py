@@ -25,7 +25,7 @@ def _user_agent() -> str:
         v = version("handle-mcp")
     except PackageNotFoundError:
         v = "unknown"
-    return f"Mozilla/5.0 (compatible; handle-mcp/{v}; +https://handlemcp.dk)"
+    return f"handle-mcp/{v} (+https://handlemcp.dk)"
 
 
 # The same name to every store, so a store can count this traffic or stop it with one rule.

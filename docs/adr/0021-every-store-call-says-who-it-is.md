@@ -9,7 +9,8 @@ this traffic, or stop it, had to guess which calls were ours.
 ## The decision
 
 - Every request to a store carries one `User-Agent`:
-  `Mozilla/5.0 (compatible; handle-mcp/<version>; +https://handlemcp.dk)`.
+  `handle-mcp/<version> (+https://handlemcp.dk)`. No `Mozilla/5.0` in front: that prefix exists
+  to pass filters made for browsers, and this is not a browser.
 - It lives in one place, `stores/_http.py` (`USER_AGENT`), and `request()` sets it. A call
   that does not go through `request()` takes it from there too.
 - A store adapter never sets another name and never copies a browser's.
