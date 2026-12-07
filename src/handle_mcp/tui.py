@@ -2,8 +2,8 @@
 
 Only looks. The words, the checks and the answers live in cli.py and question.py. Everything
 goes to stderr, like the rest of the command line. rich and prompt_toolkit are imported here and
-only when a login runs, so the MCP server starts as fast as before. `fancy()` is False in a
-pipe, with NO_COLOR, with TERM=dumb or in the old Windows console: then cli.py shows plain text.
+only when a login runs, so the MCP server starts as fast as before. `fancy()` is False in a pipe,
+with NO_COLOR, TERM=dumb, the old Windows console or under 66 columns: then cli.py shows plain text.
 """
 
 from __future__ import annotations
@@ -97,7 +97,8 @@ def color() -> bool:
 
 
 def fancy() -> bool:
-    return sys.stdin.isatty() and color()
+    """A frame is WIDTH + 4 columns: a narrower terminal (a phone) gets the plain text."""
+    return sys.stdin.isatty() and color() and _console().width >= WIDTH + 4
 
 
 def _console() -> Any:
