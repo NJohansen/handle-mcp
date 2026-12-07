@@ -11,7 +11,9 @@ from handle_mcp.stores.rema1000.auth import HEADERS
 
 
 def test_the_name_says_handle_mcp_and_where_to_write() -> None:
-    assert re.fullmatch(r"handle-mcp/\S+ \(\+https://handlemcp\.dk\)", USER_AGENT)
+    assert re.fullmatch(
+        r"Mozilla/5\.0 \(compatible; handle-mcp/[^;]+; \+https://handlemcp\.dk\)", USER_AGENT
+    )
 
 
 async def test_request_sets_the_name_and_keeps_the_caller_headers() -> None:
