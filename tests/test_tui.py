@@ -105,8 +105,10 @@ def test_a_terminal_narrower_than_a_frame_gets_plain_text(monkeypatch, columns, 
     """Issue 230: on a phone the frame did not fit, and the login showed only "Window too small"."""
     monkeypatch.setattr(tui.sys.stdin, "isatty", lambda: True)
     monkeypatch.setattr(tui, "color", lambda: True)
-    monkeypatch.setenv("COLUMNS", str(columns))
-    monkeypatch.setenv("LINES", "24")
+    console = type(
+        "Console", (), {"width": columns}
+    )  # rich takes a column off in the old Windows console
+    monkeypatch.setattr(tui, "_console", console)
     assert tui.fancy() is fancy
 
 
