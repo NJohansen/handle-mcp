@@ -82,6 +82,7 @@ No change to `app.py` or the tools is needed.
 - nemlig: the front page and `?GetAsJson=1` land in queue-it. Use `/webapi/` and the productbff API. Never work around a queue or a bot check: raise a clear StoreError and let the human wait.
 - Matcher: items containing `uden`, `fri for` or a word ending in `fri` (`frit`/`frie`, e.g. `pomfrit`) are never marked sure. Do not filter or rank candidates by these terms.
 - Matcher: a line with no weight or volume is never marked sure when several products fit its name equally well: the price alone chose ([ADR 0019](docs/adr/0019-price-alone-is-not-sure.md)). No word rule decides which of them is right: the caller reads the names.
+- nemlig: a recipe put in the cart on nemlig.com keeps its products in `Recipes`, not `Lines`, and `AddToBasket` sets the sum of both ([ADR 0022](docs/adr/0022-nemlig-recipe-packs-count-in-the-cart.md)).
 - nemlig: never follow redirects automatically. Login bodies and store sessions must not be forwarded to another host. Queue-it redirects stop with a clear StoreError; unexpected 3xx responses stop too.
 - Fixtures are real captures with personal data replaced. `tests/fixtures/<store>/README.md` says what was captured and when, so a stale fixture is easy to spot.
 
