@@ -67,8 +67,9 @@ async def get_cart(
     store's cart page where the human checks the cart and pays: give it to the human. With `store`
     that store's cart; without, every store's cart keyed by store name, a failing store
     (e.g. no login) as {"error": ...} next to the others. REMA 1000: the cart is the shopping
-    list "handle-mcp" in REMA's app, where the human orders. Use it before set_cart_quantities to
-    see what is there; for past orders use get_orders."""
+    list "handle-mcp" in REMA's app, where the human orders. nemlig: a line with `recipe` came with
+    a recipe the human put in the cart. Use it before set_cart_quantities to see what is there;
+    for past orders use get_orders."""
     if store is not None:
         return _out(await _call(store, "cart"))
     return _out(await _each(_names(None), links.cart))
@@ -76,7 +77,7 @@ async def get_cart(
 
 @_tool(WRITE)
 async def set_cart_quantities(store: StoreName, items: Quantities) -> dict:
-    """Set ABSOLUTE quantities in one store's cart (0 removes the product). Never orders or pays. Product ids come from search_products, compare_basket or list_offers. Returns a result per product and the new cart with its `url`: give the human that link to check and pay. REMA 1000: sets the shopping list "handle-mcp", never another list."""
+    """Set ABSOLUTE quantities in one store's cart (0 removes the product). Never orders or pays. Product ids come from search_products, compare_basket or list_offers. Returns a result per product and the new cart with its `url`: give the human that link to check and pay. nemlig: the quantity is the product's sum over all its lines, a recipe's packs included. REMA 1000: sets the shopping list "handle-mcp", never another list."""
     if not items:
         raise ToolError("Ingen varer angivet.")
     if len(items) > MAX_ITEMS:

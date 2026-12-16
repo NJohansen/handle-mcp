@@ -134,7 +134,7 @@
  },
  {
   "name": "get_cart",
-  "description": "Show the cart as it is now: lines, fees, total, whether the minimum order is met and `url`, the\nstore's cart page where the human checks the cart and pays: give it to the human. With `store`\nthat store's cart; without, every store's cart keyed by store name, a failing store\n(e.g. no login) as {\"error\": ...} next to the others. REMA 1000: the cart is the shopping\nlist \"handle-mcp\" in REMA's app, where the human orders. Use it before set_cart_quantities to\nsee what is there; for past orders use get_orders.",
+  "description": "Show the cart as it is now: lines, fees, total, whether the minimum order is met and `url`, the\nstore's cart page where the human checks the cart and pays: give it to the human. With `store`\nthat store's cart; without, every store's cart keyed by store name, a failing store\n(e.g. no login) as {\"error\": ...} next to the others. REMA 1000: the cart is the shopping\nlist \"handle-mcp\" in REMA's app, where the human orders. nemlig: a line with `recipe` came with\na recipe the human put in the cart. Use it before set_cart_quantities to see what is there;\nfor past orders use get_orders.",
   "inputSchema": {
    "properties": {
     "store": {
@@ -626,7 +626,7 @@
  },
  {
   "name": "set_cart_quantities",
-  "description": "Set ABSOLUTE quantities in one store's cart (0 removes the product). Never orders or pays. Product ids come from search_products, compare_basket or list_offers. Returns a result per product and the new cart with its `url`: give the human that link to check and pay. REMA 1000: sets the shopping list \"handle-mcp\", never another list.",
+  "description": "Set ABSOLUTE quantities in one store's cart (0 removes the product). Never orders or pays. Product ids come from search_products, compare_basket or list_offers. Returns a result per product and the new cart with its `url`: give the human that link to check and pay. nemlig: the quantity is the product's sum over all its lines, a recipe's packs included. REMA 1000: sets the shopping list \"handle-mcp\", never another list.",
   "inputSchema": {
    "properties": {
     "store": {
