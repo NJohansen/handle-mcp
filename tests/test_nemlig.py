@@ -8,8 +8,9 @@ from pathlib import Path
 import httpx
 import pytest
 
-from handle_mcp import app, compare, server
+from handle_mcp import app, compare, recipe_cart, server
 from handle_mcp import stores as registry
+from handle_mcp.privacy import jsonable
 from handle_mcp.stores import StoreError, _http
 from handle_mcp.stores.nemlig import NemligStore
 from handle_mcp.stores.nemlig import delivery as nemlig_delivery
@@ -115,10 +116,21 @@ class FakeNemlig:
             pid, qty = body["ProductId"], body["quantity"]
             if pid == "sold-out":
                 qty = 0  # nemlig quietly refuses
+            recipes = []  # live 2026-12-16: the count is the sum, a recipe's packs come first
+            for r in self.basket.get("Recipes") or []:
+                items = []
+                for ln in r["RecipeLineItems"]:
+                    if ln["Id"] == pid:
+                        held = min(ln["Quantity"], qty)
+                        qty -= held
+                        ln = {**ln, "Quantity": held}
+                    if ln["Quantity"]:
+                        items.append(ln)
+                recipes.append({**r, "RecipeLineItems": items})
             lines = [ln for ln in self.basket["Lines"] if ln["Id"] != pid]
             if qty:
                 lines.append({"Id": pid, "Name": "Vare", "Quantity": qty, "Price": 10.0 * qty})
-            self.basket = {**self.basket, "Lines": lines}
+            self.basket = {**self.basket, "Lines": lines, "Recipes": recipes}
             return httpx.Response(200, json=self.basket)
         if path == "/webapi/v2/Delivery/GetDeliveryDays":
             if request.url.params.get("startDate") and not self.endless_days:  # no more days
@@ -393,6 +405,38 @@ async def test_terms_estimate_bags_for_an_empty_cart(store, fake, monkeypatch):
     assert (await store.terms()).other_fees == {"poser (anslået)": Decimal("12.50")}
     monkeypatch.setenv("HANDLE_NEMLIG_BAG_FEE", "ikke et tal")
     assert (await store.terms()).other_fees == {"poser (anslået)": Decimal("17.85")}
+
+
+async def test_cart_shows_the_products_a_recipe_put_in(store, fake):
+    """nemlig keeps a recipe's products in `Recipes`, not in `Lines` (live 2026-12-16)."""
+    fake.basket = fake.basket | fixture("basket_recipe")
+    cart = await store.get_cart()
+    recipe = [(ln.product_id, ln.quantity, ln.line_total, ln.recipe) for ln in cart.lines[2:]]
+    assert recipe[0] == ("5064707", 1, Decimal("11.95"), "Kylling i wok med peanutsauce")
+    assert [pid for pid, *_ in recipe] == ["5064707", "5604817", "5002049"]
+    assert [ln.recipe for ln in cart.lines[:2]] == [None, None]
+
+
+async def test_set_quantities_counts_a_recipes_packs(store, fake):
+    """AddToBasket sets the sum of the own line and the recipe's packs. 1 of a product the
+    recipe has adds nothing and is no refusal; 2 adds one line; 0 takes it out of the recipe."""
+    fake.basket = fake.basket | fixture("basket_recipe")
+    [one] = await store.set_quantities({"5604817": 1})
+    assert (one.applied, one.ok, one.message) == (1, True, None)
+    [two] = await store.set_quantities({"5604817": 2})
+    assert (two.applied, two.ok) == (2, True)
+    cart = await store.get_cart()
+    mine = [(ln.quantity, ln.recipe) for ln in cart.lines if ln.product_id == "5604817"]
+    assert mine == [(1, None), (1, "Kylling i wok med peanutsauce")]
+    assert recipe_cart.in_cart(jsonable(cart))["5604817"] == 2
+    [zero] = await store.set_quantities({"5604817": 0})
+    assert (zero.applied, zero.ok) == (0, True)
+    assert "5604817" not in [ln.product_id for ln in (await store.get_cart()).lines]
+
+
+async def test_terms_a_cart_with_only_a_recipe_is_not_empty(store, fake):
+    fake.basket = {**fake.basket, "Lines": [], **fixture("basket_recipe")}
+    assert (await store.terms()).other_fees == {"poser": Decimal("6.0")}
 
 
 async def test_set_quantities_absolute_and_remove(store, fake):

@@ -108,6 +108,28 @@ def _kr(value: Decimal) -> str:
     return f"{value:.2f}".replace(".", ",").removesuffix(",00")
 
 
+def _recipe_lines(basket: dict) -> list[tuple[str, dict, int]]:
+    """(recipe title, line, quantity) for the products a recipe put in the basket. nemlig keeps
+    them in `Recipes`, not in `Lines`, but counts them in `TotalProductsPrice`."""
+    return [
+        (r.get("Title") or "", ln, int(ln.get("Quantity") or 0))
+        for r in basket.get("Recipes") or []
+        for ln in r.get("RecipeLineItems") or []
+        if int(ln.get("Quantity") or 0) > 0
+    ]
+
+
+def _count(basket: dict, product_id: str) -> int:
+    """A product's count in the basket: its own line plus what recipes hold. AddToBasket sets
+    this sum: a recipe's packs count first, so 1 of a product a recipe has adds no line."""
+    own = sum(
+        int(ln.get("Quantity") or 0)
+        for ln in basket.get("Lines") or []
+        if str(ln.get("Id")) == product_id
+    )
+    return own + sum(qty for _, ln, qty in _recipe_lines(basket) if str(ln.get("Id")) == product_id)
+
+
 class NemligStore(RecipesMixin, OffersMixin, DeliveryMixin, NutritionMixin):
     name = "nemlig"
     cart_page = f"{BASE}/kurv"  # the page the human opens to see the cart and pay
@@ -384,6 +406,15 @@ class NemligStore(RecipesMixin, OffersMixin, DeliveryMixin, NutritionMixin):
             )
             for ln in basket.get("Lines") or []
             if int(ln.get("Quantity") or 0) > 0  # removed lines can stay with a price
+        ] + [
+            CartLine(
+                str(ln["Id"]),
+                ln.get("Name", ""),
+                qty,
+                _money(ln.get("Price")) or Decimal(0),
+                recipe=title,
+            )
+            for title, ln, qty in _recipe_lines(basket)
         ]
         products = _money(basket.get("TotalProductsPrice"))
         if products is None:
@@ -437,14 +468,7 @@ class NemligStore(RecipesMixin, OffersMixin, DeliveryMixin, NutritionMixin):
             except StoreError as exc:
                 results.append(QuantityResult(product_id, quantity, None, False, str(exc)))
                 continue
-            applied = next(
-                (
-                    int(ln.get("Quantity", 0))
-                    for ln in basket.get("Lines") or []
-                    if str(ln.get("Id")) == product_id
-                ),
-                0,
-            )
+            applied = _count(basket, product_id)
             ok = applied == quantity
             message = None if ok else f"nemlig satte antallet til {applied}, ikke {quantity}."
             results.append(QuantityResult(product_id, quantity, applied, ok, message))
@@ -454,6 +478,7 @@ class NemligStore(RecipesMixin, OffersMixin, DeliveryMixin, NutritionMixin):
         basket = await self._basket()
         bags = _money(basket.get("TotalBagsPrice"))
         empty = not any(int(ln.get("Quantity") or 0) > 0 for ln in basket.get("Lines") or [])
+        empty = empty and not any(_recipe_lines(basket))
         return StoreTerms(
             store=self.name,
             delivery_mode="home",

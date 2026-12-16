@@ -53,6 +53,7 @@ Krævede headers: `Platform: web`, `Device-Size: desktop`, `Version: <app-versio
 - `GET /webapi/basket/GetBasket`. Svaret er stort (~1,5 KB pr. linje + analytics). Returnér kun udvalgte felter som standard (kraenhansen: `BASKET_FIELDS`).
 - Nyttige felter: `TotalPrice`, `DeliveryPrice`, `TotalBagsPrice`, `TotalDepositsPrice`, `MinimumOrderTotal`, `IsMinTotalValid`, `FormattedDeliveryTime`, `ValidationFailures`.
 - `POST /webapi/basket/AddToBasket` med `ProductId`, `quantity`. Antallet er **absolut**. 0 fjerner linjen.
+- Opskrifter i kurven (live 2026-12-16): Når man lægger en opskrift i kurven på nemlig.com, ligger dens varer i `Recipes[].RecipeLineItems` (`Id`, `Name`, `Quantity`, `Price`), ikke i `Lines`. De tæller med i `TotalProductsPrice`. `AddToBasket` sætter **summen** af den løse linje og opskriftens pakker, og opskriftens pakker tæller først: 1 af en vare, opskriften har 1 af, giver ingen løs linje; 2 giver én løs; 0 fjerner varen fra opskriften. Fjernes en vare under opskriften på nemlig.com, forsvinder den fra `RecipeLineItems`.
 - Persondata i kurven: `InvoiceAddress`, `DeliveryAddress`, `CustomerName`, `MobileNumber`, `Email`, `DoorCode`, `UnattendedNotes`. Skal fjernes.
 
 ### Leveringstider

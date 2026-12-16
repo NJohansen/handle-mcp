@@ -110,3 +110,10 @@ Also seen in the website's code, not used: `meals/filters/{path}` (one tag, all 
 ("Næringsindhold pr. 100 ml", "") and `tableItems` ([label, value]); "Energi" is
 "329 kJ / 78 Kcal" in one value. The flanksteak has an empty table. No EAN anywhere.
 Public product data, nothing personal.
+
+## Recipe in the basket (live capture, 2026-12-16, logged in, read-only GET)
+
+`basket_recipe.json`: the `Recipes` field of `GET /webapi/basket/GetBasket` with a recipe put in
+the cart on nemlig.com. Cut to 3 of its products and the fields the code reads (plus
+`ItemPrice`, `IsContainedInRecipe`, `Description`); `RecipeTotalPrice` is the sum of the 3. No
+personal data in this part of the answer.

@@ -98,6 +98,7 @@ class CartLine:
     name: str
     quantity: int
     line_total: Decimal
+    recipe: str | None = None  # the store's recipe the line came with (nemlig), else None
 
 
 @dataclass
