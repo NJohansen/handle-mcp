@@ -1,4 +1,4 @@
-# 0019: Labels are the store's own marks
+# 0023: Labels are the store's own marks
 
 Date: 2026-11-29
 

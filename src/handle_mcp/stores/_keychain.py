@@ -4,6 +4,10 @@ Windows Credential Manager holds 2560 bytes per entry, and keyring writes UTF-16
 characters. A REMA 1000 session is longer (#151). So a long secret is split: the entry <name>
 holds {"parts": n, "id": x}, and the pieces are the entries <name>.<x>.1 to <name>.<x>.n.
 A short secret is one entry, as it always was. See docs/adr/0012.
+
+On Linux, Secret Service can wait for an unlock prompt that nobody sees, for ever (a Raspberry
+Pi with no screen, #195). There a call that gets no answer in WAIT seconds raises NoAnswer, a
+KeyringError, and later calls in the same process raise it at once.
 """
 
 from __future__ import annotations
@@ -11,11 +15,51 @@ from __future__ import annotations
 import contextlib
 import json
 import secrets
+import sys
+import threading
+from collections.abc import Callable
+from typing import Any
 
 import keyring
+from keyring.errors import KeyringError
 
 PIECE = 1000  # characters per entry: under the Windows limit, with room to spare
 MOST = 50  # pieces in one login: a count outside 1..MOST is not ours, and is never followed
+WAIT = 30  # seconds: enough to click a real unlock prompt on a Linux desktop
+LINUX = sys.platform.startswith("linux")
+
+
+class NoAnswer(KeyringError):
+    """The keychain did not answer in time."""
+
+
+_silent = False  # the keychain gave no answer once in this process: do not wait again
+
+
+def _answer(call: Callable[..., Any], *args: str) -> Any:
+    """Run `call` and wait at most WAIT seconds on Linux. Elsewhere the OS shows its own prompt."""
+    global _silent
+    if not LINUX:
+        return call(*args)
+    if _silent:
+        raise NoAnswer("nøgleringen svarede ikke før")
+    box: dict[str, Any] = {}
+
+    def run() -> None:
+        try:
+            box["value"] = call(*args)
+        except BaseException as exc:  # noqa: BLE001  handed to the caller below
+            box["error"] = exc
+
+    worker = threading.Thread(target=run, daemon=True)  # daemon: a stuck call never blocks exit
+    worker.start()
+    worker.join(WAIT)
+    if worker.is_alive():
+        _silent = True
+        raise NoAnswer(f"nøgleringen svarede ikke på {WAIT} sekunder")
+    if "error" in box:
+        raise box["error"]
+    return box.get("value")
 
 
 def _index(secret: str | None) -> tuple[str, int] | None:
@@ -44,6 +88,21 @@ def _forget(service: str, names: list[str]) -> None:
 
 def read(service: str, name: str) -> str | None:
     """The secret, or None when nothing is saved. ValueError when pieces are missing."""
+    return _answer(_read, service, name)
+
+
+def write(service: str, name: str, secret: str) -> None:
+    """Save the secret. The pieces go first and the entry that points at them last, so a
+    reader sees the old login or the new one, never a mix."""
+    _answer(_write, service, name, secret)
+
+
+def delete(service: str, name: str) -> None:
+    """Remove the secret and its pieces. PasswordDeleteError when nothing was saved."""
+    _answer(_delete, service, name)
+
+
+def _read(service: str, name: str) -> str | None:
     for _ in range(2):  # another process may replace the pieces between two reads: look again
         secret = keyring.get_password(service, name)
         index = _index(secret)
@@ -55,9 +114,7 @@ def read(service: str, name: str) -> str | None:
     raise ValueError("pieces of the saved login are missing")
 
 
-def write(service: str, name: str, secret: str) -> None:
-    """Save the secret. The pieces go first and the entry that points at them last, so a
-    reader sees the old login or the new one, never a mix."""
+def _write(service: str, name: str, secret: str) -> None:
     old = _names(name, _index(keyring.get_password(service, name)))
     if len(secret) <= PIECE:
         keyring.set_password(service, name, secret)
@@ -75,8 +132,7 @@ def write(service: str, name: str, secret: str) -> None:
     _forget(service, old)
 
 
-def delete(service: str, name: str) -> None:
-    """Remove the secret and its pieces. PasswordDeleteError when nothing was saved."""
+def _delete(service: str, name: str) -> None:
     old = _names(name, _index(keyring.get_password(service, name)))
     keyring.delete_password(service, name)
     _forget(service, old)

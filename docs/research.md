@@ -53,6 +53,7 @@ Krævede headers: `Platform: web`, `Device-Size: desktop`, `Version: <app-versio
 - `GET /webapi/basket/GetBasket`. Svaret er stort (~1,5 KB pr. linje + analytics). Returnér kun udvalgte felter som standard (kraenhansen: `BASKET_FIELDS`).
 - Nyttige felter: `TotalPrice`, `DeliveryPrice`, `TotalBagsPrice`, `TotalDepositsPrice`, `MinimumOrderTotal`, `IsMinTotalValid`, `FormattedDeliveryTime`, `ValidationFailures`.
 - `POST /webapi/basket/AddToBasket` med `ProductId`, `quantity`. Antallet er **absolut**. 0 fjerner linjen.
+- Opskrifter i kurven (live 2026-12-16): Når man lægger en opskrift i kurven på nemlig.com, ligger dens varer i `Recipes[].RecipeLineItems` (`Id`, `Name`, `Quantity`, `Price`), ikke i `Lines`. De tæller med i `TotalProductsPrice`. `AddToBasket` sætter **summen** af den løse linje og opskriftens pakker, og opskriftens pakker tæller først: 1 af en vare, opskriften har 1 af, giver ingen løs linje; 2 giver én løs; 0 fjerner varen fra opskriften. Fjernes en vare under opskriften på nemlig.com, forsvinder den fra `RecipeLineItems`.
 - Persondata i kurven: `InvoiceAddress`, `DeliveryAddress`, `CustomerName`, `MobileNumber`, `Email`, `DoorCode`, `UnattendedNotes`. Skal fjernes.
 
 ### Leveringstider
@@ -168,6 +169,7 @@ Kilde: [McAndersDK/handle-mcp-go](https://github.com/McAndersDK/handle-mcp-go) (
 - **nemlig, det nye søgekald:** nemlig.com søger nu med `GET productbff/api/v2/web/search/products?query=&take=&skip=&timeslotId=`. Det virker med den anonyme token og uden `timeslotId`. `items[]` har `type` `product` eller `adCard` (reklame). Filtre på serveren: `organic=true`, `danish=true`, `offers=true`, `priceMatch=true`, `premium=true`; de kan kombineres, og et ukendt filter overses uden fejl. Svaret har IKKE tilbuddets slutdato, kampagnens navn, mærke (brand) eller kategori som egne felter; slutdatoen står kun i `productDetails/{id}` (`end`), ét kald pr. vare. Derfor bruger vi stadig `searchgateway`. Dør det, er dette vejen ud.
 - **BilkaToGo:** hvert hit har `attributes[] {attributeID, attributeName}`: `OrganicLabelDenmark` "Økomærket DK", `OrganicLabelEurope` "Økomærket EU", `KeyholeLabel`, `glutenFreeLabel`, `lactoseFreeLabel`, `danishLabel` (kun 165 varer), `WholeGrainLabel`, `mscLabel`, `Fairtrade`, `sugarFreeLabel`, `nordicSwanLabel`, `astmaAndAllergyLabel`, `rainforestAllianceLabel`, `frozenLabel`. `attributes.attributeID` er en facet og virker i `filters`. Intet mærke for dyrevelfærd. `targetOrganic:1` er ikke det samme som økomærket (21 varer uden mærke): brug det ikke. `properties` er en kortere liste uden "Dansk".
 - **REMA 1000:** hvert hit har `labels[] {id, name}`: 5/6 Økologi, 70 Dansk, 40 Nøglehul, 37 Laktose fri, 38 Gluten fri, 201-203 Bedre dyrevelfærd 1-3, 95 Rainforest Alliance, 2 REMA1000, 9001 Avisvare. `filter[labels]=<id>` virker for hvert af dem.
+- **Fisk (live 2026-12-18):** nemlig har `msc` "MSC-mærket" og `asc`. REMA 1000 har mærkerne "MSC" og "ASC". BilkaToGo har `mscLabel`; intet ASC-mærke set. Ingen butik har et mærke for friland.
 
 ## Bekræftet live (2026-11-01, hjemlevering valgt)
 

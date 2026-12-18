@@ -8,8 +8,9 @@ from pathlib import Path
 import httpx
 import pytest
 
-from handle_mcp import app, compare, server
+from handle_mcp import app, compare, recipe_cart, server
 from handle_mcp import stores as registry
+from handle_mcp.privacy import jsonable
 from handle_mcp.stores import StoreError, _http
 from handle_mcp.stores.nemlig import NemligStore
 from handle_mcp.stores.nemlig import delivery as nemlig_delivery
@@ -29,7 +30,7 @@ class FakeNemlig:
     def __init__(self) -> None:
         self.requests: list[httpx.Request] = []
         self.basket = fixture("basket") | {
-            "TimeslotUtc": "2026110316-60-180",
+            "TimeslotUtc": "2026110316-180-900",
             "DeliveryZoneId": 3,
             "DeliveryTimeSlot": {"Id": "2435672"},  # live basket field, 2026-11-03
         }
@@ -115,10 +116,21 @@ class FakeNemlig:
             pid, qty = body["ProductId"], body["quantity"]
             if pid == "sold-out":
                 qty = 0  # nemlig quietly refuses
+            recipes = []  # live 2026-12-16: the count is the sum, a recipe's packs come first
+            for r in self.basket.get("Recipes") or []:
+                items = []
+                for ln in r["RecipeLineItems"]:
+                    if ln["Id"] == pid:
+                        held = min(ln["Quantity"], qty)
+                        qty -= held
+                        ln = {**ln, "Quantity": held}
+                    if ln["Quantity"]:
+                        items.append(ln)
+                recipes.append({**r, "RecipeLineItems": items})
             lines = [ln for ln in self.basket["Lines"] if ln["Id"] != pid]
             if qty:
                 lines.append({"Id": pid, "Name": "Vare", "Quantity": qty, "Price": 10.0 * qty})
-            self.basket = {**self.basket, "Lines": lines}
+            self.basket = {**self.basket, "Lines": lines, "Recipes": recipes}
             return httpx.Response(200, json=self.basket)
         if path == "/webapi/v2/Delivery/GetDeliveryDays":
             if request.url.params.get("startDate") and not self.endless_days:  # no more days
@@ -146,6 +158,14 @@ def fake(monkeypatch):
 
 async def _no_sleep(_seconds):
     return None
+
+
+@pytest.fixture(autouse=True)
+def fixture_day(monkeypatch):
+    """The fixtures' chosen slot (Nov 3) has not ended yet."""
+    monkeypatch.setattr(
+        nemlig_delivery, "_now", lambda: datetime(2026, 11, 1, 12, tzinfo=nemlig_delivery.DK)
+    )
 
 
 @pytest.fixture
@@ -319,7 +339,7 @@ async def test_search_parses_products(store, fake):
     assert bottle.unit == "l" and bottle.on_offer and bottle.offer_text == "3 for 68 kr"
     assert not bottle.available
     search = next(r for r in fake.requests if r.url.path == "/searchgateway/api/search")
-    assert search.url.params["timeslotUtc"] == "2026110316-60-180"
+    assert search.url.params["timeslotUtc"] == "2026110316-180-900"
     assert search.url.params["deliveryZoneId"] == "3"
 
 
@@ -340,6 +360,33 @@ async def test_cart_has_fees_minimum_and_warnings(store):
     assert cart.delivery == "Tirsdag 3. nov. kl. 17-20"
 
 
+async def test_the_basket_time_is_never_called_chosen(store, fake):
+    """#211: nemlig always puts a time in the basket, its guess or the human's choice.
+    DeliverySpot is the last order, so its slot is not the basket's."""
+    fake.basket = {**fake.basket, "TimeslotUtc": "2026120514-120-900",
+                   "FormattedDeliveryTime": "lør. 05/12 kl. 15-17"}  # fmt: skip
+    info = await store.delivery_info()
+    assert info.chosen_start.isoformat() == "2026-12-05T14:00:00+00:00"
+    assert info.chosen_end.isoformat() == "2026-12-05T16:00:00+00:00"
+    assert info.edit_deadline is None  # the spot is the last order's slot, not this one
+    assert info.note.startswith("Tid i kurven: lør. 05/12 kl. 15-17. Tjek på nemlig.com")
+    assert "Valgt" not in info.note
+
+
+async def test_the_deadline_needs_the_same_slot_also_without_a_zone(store, fake):
+    fake.spot = {"TimeSlot": {"Start": "2026-11-03T17:00:00", "End": "2026-11-03T20:00:00"},
+                 "EditDeadline": "2026-11-02T23:00:00"}  # fmt: skip
+    info = await store.delivery_info()  # the basket's slot is 16:00 UTC = 17:00 Danish time
+    assert info.edit_deadline.isoformat() == "2026-11-02T23:00:00"
+
+
+async def test_no_time_in_the_basket(store, fake):
+    fake.basket = {**fake.basket, "TimeslotUtc": "", "FormattedDeliveryTime": None}
+    info = await store.delivery_info()
+    assert (info.chosen_start, info.chosen_end, info.edit_deadline) == (None, None, None)
+    assert info.note.startswith("Ingen tid i kurven.")
+
+
 async def test_cart_hides_removed_lines(store, fake):
     fake.basket = {**fake.basket, "Lines": [*fake.basket["Lines"], {"Id": "9", "Name": "Æg",
         "Quantity": 0, "Price": 28.0}]}  # fmt: skip
@@ -358,6 +405,38 @@ async def test_terms_estimate_bags_for_an_empty_cart(store, fake, monkeypatch):
     assert (await store.terms()).other_fees == {"poser (anslået)": Decimal("12.50")}
     monkeypatch.setenv("HANDLE_NEMLIG_BAG_FEE", "ikke et tal")
     assert (await store.terms()).other_fees == {"poser (anslået)": Decimal("17.85")}
+
+
+async def test_cart_shows_the_products_a_recipe_put_in(store, fake):
+    """nemlig keeps a recipe's products in `Recipes`, not in `Lines` (live 2026-12-16)."""
+    fake.basket = fake.basket | fixture("basket_recipe")
+    cart = await store.get_cart()
+    recipe = [(ln.product_id, ln.quantity, ln.line_total, ln.recipe) for ln in cart.lines[2:]]
+    assert recipe[0] == ("5064707", 1, Decimal("11.95"), "Kylling i wok med peanutsauce")
+    assert [pid for pid, *_ in recipe] == ["5064707", "5604817", "5002049"]
+    assert [ln.recipe for ln in cart.lines[:2]] == [None, None]
+
+
+async def test_set_quantities_counts_a_recipes_packs(store, fake):
+    """AddToBasket sets the sum of the own line and the recipe's packs. 1 of a product the
+    recipe has adds nothing and is no refusal; 2 adds one line; 0 takes it out of the recipe."""
+    fake.basket = fake.basket | fixture("basket_recipe")
+    [one] = await store.set_quantities({"5604817": 1})
+    assert (one.applied, one.ok, one.message) == (1, True, None)
+    [two] = await store.set_quantities({"5604817": 2})
+    assert (two.applied, two.ok) == (2, True)
+    cart = await store.get_cart()
+    mine = [(ln.quantity, ln.recipe) for ln in cart.lines if ln.product_id == "5604817"]
+    assert mine == [(1, None), (1, "Kylling i wok med peanutsauce")]
+    assert recipe_cart.in_cart(jsonable(cart))["5604817"] == 2
+    [zero] = await store.set_quantities({"5604817": 0})
+    assert (zero.applied, zero.ok) == (0, True)
+    assert "5604817" not in [ln.product_id for ln in (await store.get_cart()).lines]
+
+
+async def test_terms_a_cart_with_only_a_recipe_is_not_empty(store, fake):
+    fake.basket = {**fake.basket, "Lines": [], **fixture("basket_recipe")}
+    assert (await store.terms()).other_fees == {"poser": Decimal("6.0")}
 
 
 async def test_set_quantities_absolute_and_remove(store, fake):
@@ -414,12 +493,13 @@ async def test_an_ended_slot_is_not_the_chosen_one(store, monkeypatch):
     )
     info = await store.delivery_info()
     assert (info.chosen_start, info.chosen_end, info.edit_deadline) == (None, None, None)
-    assert info.note.startswith("Ingen tid valgt.")
+    assert info.note.startswith("Ingen tid i kurven.")
+    assert (await store.get_cart()).delivery is None  # both tools agree
 
 
 @pytest.mark.parametrize(("hour", "ended"), [(19, False), (20, True)])
-async def test_a_slot_without_a_zone_is_danish_time(store, fake, monkeypatch, hour, ended):
-    fake.spot = {"TimeSlot": {"Start": "2026-11-03T17:00:00", "End": "2026-11-03T20:00:00"}}
+async def test_the_basket_slot_is_utc(store, fake, monkeypatch, hour, ended):
+    """TimeslotUtc "2026110316-180-..." is 17-20 Danish time on Nov 3."""
     monkeypatch.setattr(
         nemlig_delivery, "_now", lambda: datetime(2026, 11, 3, hour, 1, tzinfo=nemlig_delivery.DK)
     )
@@ -499,7 +579,7 @@ async def test_search_works_while_pages_are_in_the_queue(store, fake):
     fake.queue = True  # seen live 2026-11-03: /?GetAsJson=1 → queue-it, /webapi/ works
     assert await store.search("mælk")
     search = next(r for r in fake.requests if r.url.path == "/searchgateway/api/search")
-    assert search.url.params["timeslotUtc"] == "2026110316-60-180"
+    assert search.url.params["timeslotUtc"] == "2026110316-180-900"
     assert search.url.params["deliveryZoneId"] == "3"
     assert "/" not in fake.paths()
 
@@ -702,6 +782,15 @@ async def test_offers_in_a_category_read_its_sub_page(store, fake):
     assert (apple.price, apple.before_price, apple.campaign) == (Decimal(15), Decimal(18), "Tilbud")
     assert (apple.offer_text, apple.offer_until) == ("Tilbud, før 18 kr", None)
     assert offers["5603155"].campaign == "Skarp pris" and not offers["5603155"].available
+
+
+async def test_offers_in_a_category_can_be_read_a_page_at_a_time(store):
+    everything = [p.id for p in await store.offers(100, "mejeri og æg")]
+    assert len(everything) > 4
+    first = [p.id for p in await store.offers(3, "mejeri og æg")]
+    second = [p.id for p in await store.offers(3, "mejeri og æg", 3)]
+    assert first + second == everything[:6]
+    assert await store.offers(3, "mejeri og æg", len(everything)) == []
 
 
 async def test_a_campaign_block_names_the_campaign(store):
@@ -907,9 +996,35 @@ async def test_settings_from_anonymous_offers_are_refetched_after_login(
     assert "/webapi/basket/GetBasket" in fake.paths()  # the household's zone and time now
 
 
-async def test_cart_still_needs_a_login(store, fake, no_login):
-    with pytest.raises(registry.StoreError, match="Intet login til nemlig"):
+async def test_cart_still_needs_a_login(store, fake, no_login, monkeypatch):
+    with pytest.raises(registry.StoreError, match="Intet login til nemlig") as error:
         await store.get_cart()
+    hint = str(error.value).split("HANDLE_STORES til dine butikker, fx ")[1]
+    assert hint and "nemlig" not in hint  # how to leave nemlig out
+    monkeypatch.setenv("HANDLE_STORES", "nemlig")  # asked for on purpose: no hint
+    with pytest.raises(registry.StoreError, match="Intet login til nemlig") as error:
+        await store.get_cart()
+    assert "HANDLE_STORES" not in str(error.value)
+
+
+def test_the_last_date_in_the_size_text_is_use_by():
+    from datetime import date
+
+    from handle_mcp.stores.nemlig.offers import use_by
+
+    assert use_by("400 g / Rose / Sidste anv. dato: 04-12-2026") == date(2026, 12, 4)
+    assert use_by("80 g / 3-Stjernet / Bedst før: 10-11-2026") == date(2026, 11, 10)
+    assert use_by("500 g / Rose") is None
+    assert use_by(None) is None
+    assert use_by("Bedst før: 31-02-2026") is None  # no such day: unknown, never a guess
+
+
+async def test_search_gives_use_by_from_the_real_capture(store):
+    """Captured 2026-11-03: one kyllingebryst hit says 'Bedst før: 10-11-2026'."""
+    products = await store.search("kyllingebryst", 40)
+    dated = [x for x in products if x.use_by]
+    assert [str(x.use_by) for x in dated] == ["2026-11-10"]
+    assert "Bedst før" in dated[0].size  # the store's own text stays as it is
 
 
 def test_search_products_carry_nemligs_own_labels(store):

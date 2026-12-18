@@ -7,7 +7,7 @@ It adds two dependencies: `rich` for the frames and colors, `prompt-toolkit` for
 The rules it keeps:
 
 - **stderr only.** stdout is JSON-RPC, also during a login.
-- **Plain text where the look cannot show.** In a pipe, with `NO_COLOR`, with `TERM=dumb` and in the old Windows console, the login is the text it was before. `tui.fancy()` decides.
+- **Plain text where the look cannot show.** In a pipe, with `NO_COLOR`, with `TERM=dumb`, in the old Windows console and in a terminal narrower than a frame (66 columns, a phone), the login is the text it was before. A frame that does not fit shows only "Window too small". `tui.fancy()` decides.
 - **Loaded only for a login.** `tui.py` imports both libraries inside its functions, so the MCP server starts as fast as before and never loads them.
 - **The same words.** The question about usage counts is `question.body()` in a frame: the look can never show other words than the plain text ([ADR 0014](0014-usage-counts-ask-first.md)).
 - **No is where the pointer starts.** A blind Enter is a no, and so is Ctrl-C. A yes takes a key press.

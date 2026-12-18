@@ -53,6 +53,22 @@ async def test_search_one_broken_store_does_not_stop_the_others():
     assert "500" in result["broken"]["error"]
 
 
+async def test_handle_stores_sets_the_default_stores(monkeypatch):
+    """#210: a household a store does not deliver to leaves it out, once."""
+    monkeypatch.setenv("HANDLE_STORES", " Fake , fake,")
+    assert set(await server.search_products("mælk")) == {"fake"}
+    assert set(await server.get_cart()) == {"fake"}
+    assert set(await server.search_products("mælk", stores=["broken"])) == {"broken"}  # asked wins
+    monkeypatch.setenv("HANDLE_STORES", "")
+    assert set(await server.search_products("mælk")) == {"fake", "broken"}
+
+
+async def test_handle_stores_with_an_unknown_store_is_a_clear_error(monkeypatch):
+    monkeypatch.setenv("HANDLE_STORES", "fake,netto")
+    with pytest.raises(ToolError, match="HANDLE_STORES har en ukendt butik 'netto'"):
+        await server.search_products("mælk")
+
+
 async def test_search_unknown_store_is_a_clear_error():
     with pytest.raises(ToolError, match="Ukendt butik 'netto'"):
         await server.search_products("mælk", stores=["netto"])
@@ -122,7 +138,24 @@ async def test_offers_without_a_category_keep_the_small_limit():
 async def test_offers_in_a_category_reach_the_store_with_a_wider_limit():
     await server.list_offers(stores=["fake"], category=" Frugt og grønt ")
     await server.list_offers(stores=["fake"], category="pålæg", limit=500)
-    assert app._store("fake").offer_calls[-2:] == [(60, "frugt og grønt"), (100, "pålæg")]
+    assert app._store("fake").offer_calls[-2:] == [(60, "frugt og grønt"), (60, "pålæg")]
+
+
+async def test_offers_in_a_category_can_skip_the_first_ones():
+    await server.list_offers(stores=["fake"], category="pålæg", limit=10, offset=20)
+    await server.list_offers(stores=["fake"], category="pålæg", offset=900)
+    assert app._store("fake").offer_calls[-2:] == [(10, "pålæg", 20), (60, "pålæg", 900)]
+
+
+@pytest.mark.parametrize("offset", [901, 5000, -1])
+async def test_an_offset_outside_the_range_is_an_error_not_the_last_page_again(offset):
+    with pytest.raises(ToolError, match="offset skal være 0-900"):
+        await server.list_offers(stores=["fake"], category="pålæg", offset=offset)
+
+
+async def test_an_offset_without_a_category_is_an_error():
+    with pytest.raises(ToolError, match="offset kræver en category"):
+        await server.list_offers(stores=["fake"], offset=10)
 
 
 async def test_an_unknown_offer_category_names_the_known_ones():

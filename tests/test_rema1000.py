@@ -17,6 +17,7 @@ from handle_mcp.models import DeliveryInfo
 from handle_mcp.stores import OFFER_CATEGORIES, STORES, StoreError
 from handle_mcp.stores import rema1000 as rema_module
 from handle_mcp.stores.rema1000 import DEPARTMENTS, NOTE, Rema1000Store, product
+from handle_mcp.verdict import verdict
 
 FIXTURES = Path(__file__).parent / "fixtures" / "rema1000"
 NOW = datetime(2026, 11, 10, 12, tzinfo=UTC)  # inside the offer week in offers.json
@@ -200,6 +201,12 @@ async def test_offers_in_a_category_ask_per_department(store, fake):
     assert not milk.on_offer
 
 
+async def test_offers_in_a_category_can_be_read_a_page_at_a_time(store):
+    everything = [p.id for p in await store.offers(25, "mejeri og æg")]
+    assert [p.id for p in await store.offers(2, "mejeri og æg", 1)] == everything[1:3]
+    assert await store.offers(2, "mejeri og æg", len(everything)) == []
+
+
 async def test_one_failing_department_does_not_hide_the_others(fake):
     def handle(request):
         if request.url.params.get("filter[departments]") in ("60", "50"):
@@ -281,12 +288,13 @@ async def test_compare_says_pickup_and_missing_fee(fake):
     quote = await compare.quote(store, ["hakket oksekød 400 g"])
     assert quote.notes == [NOTE]  # no "Afhentning i None", no "ikke sat til hjemlevering"
     assert quote.delivery_mode == "pickup" and quote.fees == {}
+    assert quote.unknown_fee == "pakkegebyret ved Køb & Hent"  # as the note says, store or not
     # "HK." is hakket, and the 35 % grønt blend loses to plain minced beef.
     assert quote.lines[0].product.name == "HK. OKSEKØD 15-18%"
 
 
 def test_verdict_says_cheapest_is_pickup():
-    def quote(name, mode, total):
+    def quote(name, mode, total, unknown_fee=None):
         return compare.BasketQuote(
             store=name,
             lines=[compare.BasketLine("mælk", 1, None, Decimal(total), True, None)],
@@ -299,12 +307,34 @@ def test_verdict_says_cheapest_is_pickup():
             notes=[],
             delivery_mode=mode,
             pickup_store=None,
+            unknown_fee=unknown_fee,
         )
 
-    result = compare.verdict(
+    result = verdict(
         {"rema1000": quote("rema1000", "pickup", 8), "nemlig": quote("nemlig", "home", 9)}
     )
     assert result["cheapest"] == "rema1000" and "afhentning" in result["summary"]
+    assert "inkl. gebyrer" in result["summary"] and "fees_unknown" not in result
+
+    fee = "pakkegebyret ved Køb & Hent"  # REMA does not tell it: never "inkl. gebyrer"
+    stores = {
+        "rema1000": quote("rema1000", "pickup", 8, fee),
+        "nemlig": quote("nemlig", "home", 9),
+        "bilkatogo": quote("bilkatogo", "home", 10),
+    }
+    result = verdict(stores)
+    assert result["fees_unknown"] == {"rema1000": fee}
+    assert "rema1000 (8 kr. uden pakkegebyret ved Køb & Hent" in result["summary"]
+    assert "Billigst med kendte gebyrer: nemlig (9 kr.)." in result["summary"]
+    assert "inkl. gebyrer" not in result["summary"]
+
+    result = verdict({"rema1000": stores["rema1000"], "x": quote("x", "pickup", 9, fee)})
+    assert "kendte gebyrer" not in result["summary"]  # no store's fees are all known
+
+    stores["nemlig"] = quote("nemlig", "home", 7)  # the winner's fees are all known
+    result = verdict(stores)
+    assert result["cheapest"] == "nemlig" and "nemlig (7 kr. inkl. gebyrer" in result["summary"]
+    assert result["fees_unknown"] == {"rema1000": fee}
 
 
 async def test_offers_skip_ended_offers_and_still_fill_the_limit(fake):

@@ -8,7 +8,10 @@ entry point: no module imports it.
 from __future__ import annotations
 
 import asyncio
+import functools
+import json
 import logging
+import os
 from collections.abc import Awaitable, Callable
 from typing import Annotated, Any
 
@@ -27,7 +30,9 @@ MAX_ITEMS = 50  # per set_cart_quantities or compare_basket call
 MAX_QUANTITY = 50  # per product
 MAX_RESULTS = 25
 MAX_RECIPES = 100  # per list_recipes call, per store: names and links, a small answer
-CATEGORY_RESULTS, MAX_CATEGORY_RESULTS = 60, 100  # list_offers with a category, per store
+# list_offers with a category, per store: 100 products are more than a client reads in one answer
+CATEGORY_RESULTS = MAX_CATEGORY_RESULTS = 60
+MAX_OFFSET = 900  # how far into a category a page can start; REMA 1000 reads all before it
 MAX_DAYS = 14
 MIN_PERSONS, MAX_PERSONS = 2, 12  # nemlig: 2-12
 
@@ -74,8 +79,22 @@ def _store(name: str) -> registry.Store:
     return _instances[name]
 
 
+def _default() -> list[str]:
+    """The stores for a call that names none: HANDLE_STORES ("bilkatogo,rema1000"), else all.
+    For a household a store does not deliver to (#210)."""
+    chosen = [n.strip().lower() for n in os.environ.get("HANDLE_STORES", "").split(",")]
+    chosen = list(dict.fromkeys(n for n in chosen if n))
+    known = ", ".join(sorted(registry.STORES))
+    for name in chosen:
+        if name not in registry.STORES:
+            raise ToolError(
+                f"HANDLE_STORES har en ukendt butik '{name}'. Kendte butikker: {known}."
+            )
+    return chosen or sorted(registry.STORES)
+
+
 def _names(requested: list[str] | None) -> list[str]:
-    names = requested or sorted(registry.STORES)
+    names = requested or _default()
     if not names:
         raise ToolError("Ingen butikker er sat op endnu.")
     for name in names:
@@ -89,7 +108,26 @@ def _persons(persons: int | None) -> int | None:
 
 def _tool(annotations: ToolAnnotations) -> Callable[[Callable], Callable]:
     """`mcp.tool`, and count the day's first tool call (telemetry.counted)."""
-    return lambda fn: mcp.tool(annotations=annotations)(telemetry.counted(fn))
+
+    def register(fn: Callable) -> Callable:
+        counted = telemetry.counted(fn)
+        # Text only: the wrapper answers a str, so no output schema may promise a dict.
+        mcp.tool(annotations=annotations, structured_output=False)(_one_line(counted))
+        return counted  # Python callers (the tests) still get the dict
+
+    return register
+
+
+def _one_line(fn: Callable) -> Callable:
+    """The answer as JSON on one line. The MCP library indents a dict by two spaces: on a
+    long basket a fifth of the answer was spaces, and clients refuse an answer that is too long."""
+
+    @functools.wraps(fn)
+    async def wrapper(*args: Any, **kwargs: Any) -> str:
+        answer = await fn(*args, **kwargs)
+        return json.dumps(answer, ensure_ascii=False, separators=(",", ":"))
+
+    return wrapper
 
 
 def _out(value: Any) -> dict[str, Any]:

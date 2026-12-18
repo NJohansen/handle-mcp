@@ -62,6 +62,18 @@ async def test_write_tools_are_marked_and_never_order_or_pay():
 
 
 @pytest.mark.parametrize(("tool", "args"), CALLS, ids=[c[0] for c in CALLS])
+async def test_every_tool_answers_one_line_of_text_to_a_client_of_today(tool, args):
+    """No indentation (issue 213), and no structured copy of the same answer next to it."""
+    async with Client(server.mcp) as client:
+        assert all(t.output_schema is None for t in (await client.list_tools()).tools)
+        result = await client.call_tool(tool, args)
+    assert not result.is_error, result.content
+    text = "".join(c.text for c in result.content if c.type == "text")
+    assert "\n" not in text and isinstance(json.loads(text), dict)
+    assert result.structured_content is None
+
+
+@pytest.mark.parametrize(("tool", "args"), CALLS, ids=[c[0] for c in CALLS])
 async def test_every_tool_answers_json_without_personal_data(tool, args):
     async with Client(server.mcp, mode="legacy") as client:
         result = await client.call_tool(tool, args)
@@ -108,6 +120,16 @@ async def test_errors_reach_the_model_as_clear_text(tool, args, text):
         result = await client.call_tool(tool, args)
     assert result.is_error
     assert text in "".join(c.text for c in result.content if c.type == "text")
+
+
+@pytest.mark.parametrize("key", ['"2"', "'2'", " 2 ", ' "2" '])
+async def test_a_quoted_product_id_reaches_the_store_clean(key):
+    # Some clients send the id with its quotes; nemlig answers HTTP 400 to '"701013"'.
+    async with Client(server.mcp, mode="legacy") as client:
+        result = await client.call_tool("set_cart_quantities", {"store": "fake", "items": {key: 3}})
+    assert not result.is_error, result.content
+    answer = json.loads("".join(c.text for c in result.content if c.type == "text"))
+    assert [(r["product_id"], r["applied"]) for r in answer["results"]] == [("2", 3)]
 
 
 async def test_one_failing_store_is_an_answer_not_a_tool_error():

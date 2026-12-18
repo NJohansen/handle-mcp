@@ -9,11 +9,12 @@ from typing import Annotated, Any, Literal
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
-from handle_mcp import compare, recipe_lines
+from handle_mcp import compare, recipe_lines, units
 from handle_mcp.app import (
     CATEGORY_RESULTS,
     MAX_CATEGORY_RESULTS,
     MAX_ITEMS,
+    MAX_OFFSET,
     MAX_RECIPES,
     MAX_RESULTS,
     READ,
@@ -27,6 +28,7 @@ from handle_mcp.app import (
     _tool,
 )
 from handle_mcp.stores import OFFER_CATEGORIES
+from handle_mcp.verdict import verdict
 
 
 @_tool(READ)
@@ -40,10 +42,11 @@ async def search_products(
     ] = "relevance",
 ) -> dict:
     """Search products in one or more stores. Returns price, price per kg/l, offers and EAN when
-    known, and "labels": the store's own marks as the store writes them ("Økologi",
-    "Nøglehulsmærket", "Laktosefri", "Dansk"). A label is never an offer. Stores rank by relevance and put cheap products far down: when the human asks for the
-    cheapest, use sort="unit_price" (per kg/l/stk) or "price". For a whole shopping list, use
-    compare_basket."""
+    known, use_by: the pack's last date when the store writes one (nemlig only), and labels: the
+    store's own marks as the store writes them ("Økologi", "Nøglehulsmærket", "MSC"). A label is
+    never an offer. Stores rank by relevance and put cheap products far down: when the human asks
+    for the cheapest, use sort="unit_price" (per kg/l/stk) or "price". For a whole shopping list,
+    use compare_basket."""
     limit = max(1, min(limit, MAX_RESULTS))
     return _out(await _each(_names(stores), lambda s: compare.search(s, query, limit, sort)))
 
@@ -179,12 +182,19 @@ async def list_offers(
         int | None,
         Field(
             description="Without `category`: products per offer list, 1-25 (default 25). "
-            "With it: products per store, 1-100 (default 60)."
+            "With it: products per store, 1-60 (default 60)."
         ),
     ] = None,
     category: Annotated[
         str | None,
         Field(description="One category: " + ", ".join(f'"{c}"' for c in OFFER_CATEGORIES) + "."),
+    ] = None,
+    offset: Annotated[
+        int | None,
+        Field(
+            description="With `category`: skip this many products per store, to read the next "
+            f"page (default 0, up to {MAX_OFFSET})."
+        ),
     ] = None,
 ) -> dict:
     """List this week's offers in each store, also items you would not search for. For one
@@ -192,12 +202,18 @@ async def list_offers(
     Without `category`, a first look only: nemlig's Skarp pris, Priskup, Dagstilbud, Undgå
     madspild and gifts; the first of BilkaToGo's offers; REMA 1000's leaflet (Avisvarer). For a
     meal plan or a shopping list, call once per `category` you buy from: every offer in it, in
-    each store.
+    each store. A category can hold more than `limit` offers: ask again with `offset` raised
+    by `limit` until a store gives fewer than `limit`. A `limit` over 60 is read as 60.
     Each product has price, before_price and offer_until (null when the store does not say),
     offer_text (multi-buy, max per customer) and campaign (the store's name for the offer). A
     product on two lists is shown once. A list the store fails to send is left out (see the
     server log). Free gifts have price 0, max_per_order and their own product id, and are not
-    cut by `limit`."""
+    cut by `limit`. use_by is the pack's last date (nemlig only, else null)."""
+    if offset and category is None:
+        raise ToolError("offset kræver en category.")
+    offset = offset or 0
+    if not 0 <= offset <= MAX_OFFSET:  # a silent cut would give the page at 900 again, forever
+        raise ToolError(f"offset skal være 0-{MAX_OFFSET}. Længere ind kan tilbuddene ikke læses.")
     if category is not None:
         category = category.strip().lower()
         if category not in OFFER_CATEGORIES:
@@ -206,7 +222,7 @@ async def list_offers(
         limit = max(1, min(limit or CATEGORY_RESULTS, MAX_CATEGORY_RESULTS))
     else:
         limit = max(1, min(limit or MAX_RESULTS, MAX_RESULTS))
-    return _out(await _each(_names(stores), lambda s: s.offers(limit, category)))
+    return _out(await _each(_names(stores), lambda s: s.offers(limit, category, offset)))
 
 
 @_tool(READ)
@@ -237,13 +253,17 @@ async def compare_basket(
     stores: StoreNames = None,
 ) -> dict:
     """Price a shopping list in each store, e.g. ["2 x letmælk 1 l", "rugbrød", "æg 10 stk"].
-    Write the amount you need ("fior di latte 300 g"), not a pack size. Returns per item a
-    suggested product and up to 5 "candidates" (the suggestion first, one øko when found) with
+    Write the amount you need ("fior di latte 300 g"), not a pack size. Units: g, kg, ml, cl, dl,
+    l, stk, ruller, or a count first ("2 x"). "2 dåser", "1 flaske" or "1 bundt" is read as that
+    many packs and "item_notes" says so: write a weight or volume when you know it. Returns per
+    item a suggested product and up to 5 "candidates" (the suggestion first, one øko when found) with
     the cost for the amount and flags: name_match, size_fits, prepared (cold cuts, smoked,
-    breaded), processed (frost/konserves), blend, oeko, labels (the store's own marks, e.g.
-    "Laktosefri"). The suggestion is a guess by word rules:
-    pick the candidate that fits the user, and ask when "sure" is false or none fits
-    (search_products finds more). Unknown facts and false flags are left out. Also total incl.
+    breaded), processed (frost/konserves), blend, oeko, labels (the store's own
+    marks, e.g. "Laktosefri"). The suggestion is a guess by word rules:
+    pick the candidate that fits the user. "sure" false: the code could not tell, so read the
+    names and pick; ask the human when you cannot tell either or none fits (search_products
+    finds more). "use_by" is the pack's last date (nemlig only): check it against the delivery
+    day and the day of the meal. Unknown facts and false flags are left out. Also total incl.
     fees and minimum order met. Only reads: use set_cart_quantities with the chosen ids after."""
     items = [i.strip() for i in items if i.strip()]
     if not items:
@@ -251,4 +271,10 @@ async def compare_basket(
     if len(items) > MAX_ITEMS:
         raise ToolError(f"Højst {MAX_ITEMS} varer pr. liste.")
     quotes = await _each(_names(stores), lambda s: compare.quote(s, items))
-    return _out({"stores": quotes, **compare.verdict(quotes)})
+    hints = units.notes(items)  # once, not per store: "2 dåser" was read as 2 packs
+    answer = _out({"stores": quotes, **verdict(quotes), **({"item_notes": hints} if hints else {})})
+    for quote in answer["stores"].values():  # "Unknown facts are left out": 8 nulls per line
+        for line in quote.get("lines", []):
+            if line.get("product"):
+                line["product"] = {k: v for k, v in line["product"].items() if v is not None}
+    return answer

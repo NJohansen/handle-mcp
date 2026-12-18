@@ -27,7 +27,8 @@ class Product:
     campaign: str | None = None  # the store's offer list, e.g. "Priskup", "Skarp pris", "Gratis"
     max_per_order: int | None = None  # offer limit, e.g. 1 for a free gift
     price_over_limit: Decimal | None = None  # price per pack above the offer limit
-    # The store's own marks, as the store writes them: "Økologi", "Nøglehulsmærket" (ADR 0019)
+    use_by: date | None = None  # the pack's last date, when the store says it (ADR 0020)
+    # The store's own marks, as the store writes them: "Økologi", "Nøglehulsmærket" (ADR 0023)
     labels: list[str] = field(default_factory=list)
 
 
@@ -99,6 +100,7 @@ class CartLine:
     name: str
     quantity: int
     line_total: Decimal
+    recipe: str | None = None  # the store's recipe the line came with (nemlig), else None
 
 
 @dataclass
@@ -135,6 +137,7 @@ class StoreTerms:
     source: str = "api"  # "api" or "config"
     delivery_mode: str | None = None  # "home", "pickup" or None when unknown (docs/adr/0006)
     pickup_store: str | None = None  # the store's name when delivery_mode is "pickup"
+    unknown_fee: str | None = None  # a fee the store does not tell, in Danish ("pakkegebyret")
 
 
 @dataclass

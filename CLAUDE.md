@@ -20,10 +20,12 @@ src/handle_mcp/
   read_tools.py    the tools that read products, recipes, offers and nutrition; compare_basket
   cart_tools.py    the cart, delivery and order tools. Both register on app.mcp; nothing imports server.py
   cli.py           `handle-mcp` entry: stdio server or `login [<store>]` (logins into the OS keychain)
-  compare.py       compare_basket: best product per item, cheapest store
+  compare.py       compare_basket: best product per item, one store's quote
+  verdict.py       compare_basket: the cheapest store; a fee a store does not tell is never "included"
   candidates.py    the products per item the caller picks from, with flags
   match.py         words: does this product match the item?
   pricing.py       kroner: packs for the amount, offers, delivery day
+  units.py         pack words on a list line: "2 dåser" is 2 packs, never a search word
   nutrition.py     get_nutrition: read a Danish nutrition label ("0,13 g", "329 kJ / 78 Kcal")
   recipe_cart.py   add_recipe_to_cart: a recipe's products as absolute cart counts
   recipe_lines.py  list_recipes `ingredients` and `without`: each recipe in a list with its ingredient lines
@@ -79,6 +81,8 @@ No change to `app.py` or the tools is needed.
 - Retry only on timeout, network errors (e.g. ReadError), 429 and 5xx. Safe because every write sets an absolute quantity.
 - nemlig: the front page and `?GetAsJson=1` land in queue-it. Use `/webapi/` and the productbff API. Never work around a queue or a bot check: raise a clear StoreError and let the human wait.
 - Matcher: items containing `uden`, `fri for` or a word ending in `fri` (`frit`/`frie`, e.g. `pomfrit`) are never marked sure. Do not filter or rank candidates by these terms.
+- Matcher: a line with no weight or volume is never marked sure when several products fit its name equally well: the price alone chose ([ADR 0019](docs/adr/0019-price-alone-is-not-sure.md)). No word rule decides which of them is right: the caller reads the names.
+- nemlig: a recipe put in the cart on nemlig.com keeps its products in `Recipes`, not `Lines`, and `AddToBasket` sets the sum of both ([ADR 0022](docs/adr/0022-nemlig-recipe-packs-count-in-the-cart.md)).
 - nemlig: never follow redirects automatically. Login bodies and store sessions must not be forwarded to another host. Queue-it redirects stop with a clear StoreError; unexpected 3xx responses stop too.
 - Fixtures are real captures with personal data replaced. `tests/fixtures/<store>/README.md` says what was captured and when, so a stale fixture is easy to spot.
 

@@ -1,0 +1,42 @@
+{
+  "Recipes": [
+    {
+      "Id": "kylling-i-wok-med-peanutsauce-98000876",
+      "Title": "Kylling i wok med peanutsauce",
+      "Url": "/opskrifter/kylling-i-wok-med-peanutsauce-98000876",
+      "Persons": 4,
+      "RecipeTotalPrice": 105.01,
+      "RecipeLineItems": [
+        {
+          "Id": "5064707",
+          "Name": "Parboiled ris",
+          "Quantity": 1,
+          "Price": 11.95,
+          "ItemPrice": 11.95,
+          "IsContainedInRecipe": true,
+          "Description": "1 kg / Taste of Nature"
+        },
+        {
+          "Id": "5604817",
+          "Name": "Peanutbutter creamy øko.",
+          "Quantity": 1,
+          "Price": 25.0,
+          "ItemPrice": 25.0,
+          "IsContainedInRecipe": true,
+          "Description": "340 g / Taste of Nature"
+        },
+        {
+          "Id": "5002049",
+          "Name": "Sojasauce",
+          "Quantity": 1,
+          "Price": 68.06,
+          "ItemPrice": 68.06,
+          "IsContainedInRecipe": true,
+          "Description": "0,50 l / Kikkoman"
+        }
+      ],
+      "SupplementProducts": [],
+      "SoldOutProducts": []
+    }
+  ]
+}

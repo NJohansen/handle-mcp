@@ -15,6 +15,7 @@ counted in `pricing`. This module picks the best product per item and compares t
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import Decimal
@@ -43,6 +44,12 @@ from handle_mcp.match import (
 from handle_mcp.models import Product
 from handle_mcp.pricing import cost, multi_hint, packs, per_unit, pieces, too_much
 from handle_mcp.stores import StoreError
+from handle_mcp.units import plain
+
+# The hint on a line with no amount. One text: _counted() takes the same sentence off again.
+NO_AMOUNT = "Ingen mængde på listen: billigst {what}. Skriv en mængde, fx '1 kg'."
+PRICE_ONLY = "{n} varer passer lige godt på navnet: valgt på pris. Tjek kandidaterne."
+NO_AMOUNT_RE = re.compile(".*?".join(re.escape(part) for part in NO_AMOUNT.split("{what}")))
 
 SEARCH_LIMIT = 50  # cheap hits sit far down: tin 14 "hakkede tomater", chicken 30 "kyllingebryst"
 
@@ -76,6 +83,7 @@ class BasketQuote:
     notes: list[str] = field(default_factory=list)
     delivery_mode: str | None = None  # "home", "pickup" or None (docs/adr/0006)
     pickup_store: str | None = None
+    unknown_fee: str | None = None  # a fee the store does not tell, in Danish: not in `fees`
 
 
 def best_match(item: str, products: list[Any], on: date | None = None) -> BasketLine:
@@ -91,6 +99,12 @@ def best_match(item: str, products: list[Any], on: date | None = None) -> Basket
             others.append((-score(parse_item(item)[1], x, asked(item)), alt.line_total, alt))
     others.sort(key=lambda o: o[:2])
     line.candidates = candidates(item, line, [a for _s, _t, a in others])
+    if hint := NO_AMOUNT_RE.search(line.note or ""):  # about the line: said once, on the line
+        for c in line.candidates:
+            if hint.group() in c.get("note", ""):  # another wording stays on its candidate
+                c["note"] = " ".join(c["note"].replace(hint.group(), " ").split())
+                if not c["note"]:
+                    del c["note"]
     line.oeko = line.product is not None and is_oeko(line.product)
     return line
 
@@ -145,6 +159,9 @@ def _best(item: str, products: list[Any], on: date | None = None) -> BasketLine:
     is_mixed = fit[-1] == 1  # mixed() is always last in fit
     sure = neg_score == -1.0 and size_rank == 0 and not over and not is_mixed
     sure = sure and not UNCERTAIN_ITEM_RE.search(item)
+    # No amount and several products fit equally well: the price alone chose ('dild': a snaps).
+    alike = sum(r[:2] == (-1.0, fit) for r in ranked) if sure and not size else 1
+    sure = sure and alike == 1
     note = None
     if over:
         note = f"Anden størrelse: {count} x {get(product, 'size') or get(product, 'name')}."
@@ -153,7 +170,7 @@ def _best(item: str, products: list[Any], on: date | None = None) -> BasketLine:
     elif is_mixed:
         note = f"Blandingsvare: {get(product, 'name')}. Tjek varen."
     elif not sure:
-        note = "Usikkert match. Tjek varen."
+        note = PRICE_ONLY.format(n=alike) if alike > 1 else "Usikkert match. Tjek varen."
     elif size and count != quantity:
         note = f"{count} x {get(product, 'size') or 'pakke'} for at nå mængden."
     have = pack_size(product)
@@ -163,9 +180,9 @@ def _best(item: str, products: list[Any], on: date | None = None) -> BasketLine:
             note = " ".join(filter(None, [note, extra]))
     elif not size:
         what = f"{quantity} pakker" if quantity > 1 and produce else "pr. kg, l eller stk"
-        hint = f"Ingen mængde på listen: billigst {what}. Skriv en mængde, fx '1 kg'."
+        hint = NO_AMOUNT.format(what=what)
         note = " ".join(filter(None, [note, hint]))
-    note = " ".join(filter(None, [note, multi_hint(product, count, on)]))
+    note = " ".join(filter(None, [note, multi_hint(product, count, on)])) or None  # never ""
     until = get(product, "offer_until")
     if on and until and on > until and get(product, "before_price"):
         note = " ".join(filter(None, [note, f"Tilbuddet slutter {until:%d/%m}, før levering."]))
@@ -223,7 +240,17 @@ async def quote(store: Any, items: list[str]) -> BasketQuote:
         note, on = get(info, "note"), _day(info)
     except (NotImplementedError, StoreError):
         note, on = None, None
-    lines = [best_match(item, await store.search(query(item), SEARCH_LIMIT), on) for item in items]
+    lines = []
+    for item in items:
+        asked_for = plain(item)[0]  # 'kikærter 2 dåser' is '2 x kikærter' (units.py)
+        line = best_match(asked_for, await store.search(query(asked_for), SEARCH_LIMIT), on)
+        line.item = item  # the caller finds its own line again
+        if asked_for != item:  # the count is read: item_notes says how to write the amount
+            line.note = _counted(line.note)
+            for c in line.candidates:
+                if rest := _counted(c.pop("note", None)):
+                    c["note"] = rest
+        lines.append(line)
     terms = await store.terms()
     found = [ln for ln in lines if ln.product is not None]
     guesses = [ln for ln in found if ln.guess]
@@ -255,7 +282,13 @@ async def quote(store: Any, items: list[str]) -> BasketQuote:
         notes=notes,
         delivery_mode=mode,
         pickup_store=pickup_store,
+        unknown_fee=get(terms, "unknown_fee"),
     )
+
+
+def _counted(note: str | None) -> str | None:
+    """A line whose pack word gave the count ('2 dåser') never says 'Ingen mængde på listen'."""
+    return " ".join(NO_AMOUNT_RE.sub(" ", note or "").split()) or None
 
 
 def _day(info: Any) -> date | None:
@@ -265,34 +298,3 @@ def _day(info: Any) -> date | None:
         return (start.astimezone(DK) if start.tzinfo else start).date()
     nxt = get(info, "next_available") if info is not None else None
     return nxt if isinstance(nxt, date) else None
-
-
-def verdict(quotes: dict[str, Any]) -> dict[str, Any]:
-    """Compare stores on the items every store has, plus each store's fees."""
-    ok = {n: q for n, q in quotes.items() if isinstance(q, BasketQuote)}
-    failed = ", ".join(n for n in quotes if n not in ok)
-    if len(ok) < 2:
-        priced = (
-            f"Kun {', '.join(ok)} kunne prise listen." if ok else "Ingen butik kunne prise listen."
-        )
-        return {"cheapest": None, "summary": priced + (f" Fejl: {failed}." if failed else "")}
-    common = set.intersection(*({ln.item for ln in q.lines if not ln.guess} for q in ok.values()))
-    if not common:
-        return {"cheapest": None, "summary": "Ingen vare blev fundet i alle butikker. Tjek listen."}
-    totals = {
-        n: sum((ln.line_total for ln in q.lines if ln.item in common), Decimal(0))
-        + sum(q.fees.values(), Decimal(0))
-        for n, q in ok.items()
-    }
-    cheapest = min(totals, key=lambda n: totals[n])
-    summary = f"Billigst: {cheapest} ({totals[cheapest]} kr. inkl. gebyrer"
-    summary += f" for de {len(common)} varer, alle butikker har)."
-    if ok[cheapest].delivery_mode == "pickup":  # no delivery: the trip and unknown fees count
-        summary += f" {cheapest} er afhentning: du henter selv varerne. Se noter."
-    if any(q.missing for q in ok.values()) or any(
-        not ln.sure for q in ok.values() for ln in q.lines
-    ):
-        summary += " Nogle varer mangler eller er usikre. Tjek dem."
-    if failed:
-        summary += f" Fejl: {failed}."
-    return {"cheapest": cheapest, "comparable_totals": totals, "summary": summary}

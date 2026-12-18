@@ -1,8 +1,10 @@
 """A login of any length fits the keychain: Windows holds 2560 bytes per entry (#151)."""
 
+import io
 import json
 import os
 import sys
+import threading
 
 import keyring
 import pytest
@@ -95,7 +97,7 @@ def test_login_says_so_when_the_keychain_refuses(broken_write, monkeypatch, caps
     from tests.test_cli import CheckingStore
 
     monkeypatch.setattr(registry, "STORES", {"fake": CheckingStore})
-    monkeypatch.setattr("sys.stdin", __import__("io").StringIO("a@example.com\n"))
+    monkeypatch.setattr("sys.stdin", io.StringIO("a@example.com\n"))
     monkeypatch.setattr(cli.getpass, "getpass", lambda _prompt: "rigtig")
     assert cli.run(["login", "fake"]) == 1
     err = capsys.readouterr().err
@@ -156,3 +158,58 @@ def test_windows_credential_manager_takes_a_long_login():
     finally:
         _keychain.delete(service, "fake")
     assert _keychain.read(service, "fake") is None
+
+
+@pytest.fixture
+def silent_keychain(memory_keychain, monkeypatch):
+    """Secret Service on a box with no screen: every call waits for a prompt nobody sees (#195)."""
+    released = threading.Event()
+
+    def wait(*_args):
+        released.wait()
+
+    for call in ("get_password", "set_password", "delete_password"):
+        monkeypatch.setattr(memory_keychain, call, wait)
+    monkeypatch.setattr(_keychain, "LINUX", True)
+    monkeypatch.setattr(_keychain, "WAIT", 0.05)
+    monkeypatch.setattr(_keychain, "_silent", False)
+    yield
+    released.set()  # let the waiting threads end
+
+
+def test_a_silent_keychain_is_no_login_after_a_while_not_a_hang(silent_keychain, monkeypatch):
+    monkeypatch.delenv("HANDLE_FAKE_EMAIL", raising=False)
+    assert registry.keychain_get("fake") is None  # load_login goes on to the config file
+    with pytest.raises(_keychain.NoAnswer):
+        registry.keychain_set("fake", "a@example.com", SHORT)
+
+
+def test_after_one_silence_the_keychain_is_not_asked_again(silent_keychain, monkeypatch):
+    with pytest.raises(_keychain.NoAnswer):
+        _keychain.read(SERVICE, "fake")
+    monkeypatch.setattr(_keychain, "WAIT", 60)  # a second wait would hang the test
+    with pytest.raises(_keychain.NoAnswer, match="svarede ikke før"):
+        _keychain.write(SERVICE, "fake", "x")
+
+
+def test_login_says_so_when_the_keychain_does_not_answer(silent_keychain, monkeypatch, capsys):
+    from tests.test_cli import CheckingStore
+
+    monkeypatch.setattr(registry, "STORES", {"fake": CheckingStore})
+    monkeypatch.setattr("sys.stdin", io.StringIO("a@example.com\n"))
+    monkeypatch.setattr(cli.getpass, "getpass", lambda _prompt: "rigtig")
+    assert cli.run(["login", "fake"]) == 1
+    err = capsys.readouterr().err
+    assert "Kunne ikke gemme i nøgleringen (NoAnswer)" in err and "--from-env" in err
+
+
+def test_off_linux_the_os_prompt_is_never_cut_short(memory_keychain, monkeypatch):
+    monkeypatch.setattr(_keychain, "LINUX", False)
+    monkeypatch.setattr(_keychain, "WAIT", 0)
+    registry.keychain_set("fake", "a@example.com", SHORT)
+    assert registry.keychain_get("fake") == {"email": "a@example.com", "session": SHORT}
+
+
+def test_logout_says_so_when_the_keychain_does_not_answer(silent_keychain, capsys):
+    assert cli.run(["logout", "fake"]) == 1
+    assert "Ingen nøglering på denne maskine" in capsys.readouterr().err

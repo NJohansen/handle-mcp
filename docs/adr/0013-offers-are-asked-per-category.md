@@ -22,7 +22,9 @@ model to read well.
 `list_offers` takes an optional `category`, one of twelve names in `stores.OFFER_CATEGORIES`.
 
 - Without it the answer is the first look it was, plus nemlig's gifts wherever they are.
-- With it each store gives every offer in the category, up to 100 per store.
+- With it each store gives every offer in the category, up to 60 per store per call; `offset`
+  reads the next page. It was 100: a page of 100 products is more than a client takes in one
+  answer (Claude Code refused it), so the page is the 60 that was the default already.
 - Each store maps a name to one or more of its own categories: nemlig's sub-pages of /tilbud,
   BilkaToGo's `consumerFacingHierarchy.lvl0`, REMA 1000's departments. A store's categories do
   not line up: BilkaToGo keeps cold cuts in "Mejeri & køl", so "pålæg" and "mejeri og æg" give

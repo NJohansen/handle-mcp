@@ -19,6 +19,7 @@ from handle_mcp.models import DeliveryInfo, Product, StoreTerms
 from handle_mcp.privacy import jsonable
 from handle_mcp.stores.bilkatogo import BilkaStore
 from handle_mcp.stores.nemlig import NemligStore
+from handle_mcp.verdict import verdict
 
 WEEK_LIST = [
     "2 x letmælk 1 l",
@@ -324,7 +325,7 @@ async def test_compare_only_reads(two_stores):
 
 
 def test_verdict_with_no_store():
-    assert compare.verdict({"x": {"error": "nede"}})["cheapest"] is None
+    assert verdict({"x": {"error": "nede"}})["cheapest"] is None
 
 
 def test_verdict_without_common_items_names_no_winner():
@@ -334,7 +335,7 @@ def test_verdict_without_common_items_names_no_winner():
     b = compare.BasketQuote(
         "b", [], ["x"], Decimal(0), {"levering": Decimal(39)}, Decimal(39), None, None
     )
-    assert compare.verdict({"a": a, "b": b})["cheapest"] is None
+    assert verdict({"a": a, "b": b})["cheapest"] is None
 
 
 async def test_failing_delivery_info_keeps_the_prices(monkeypatch):
@@ -413,6 +414,19 @@ async def test_guess_total_is_numeric_over_mcp(monkeypatch):
     assert "kyllingelår" in quote["notes"][0]
 
 
+async def test_the_answer_over_mcp_is_one_line_with_no_empty_product_facts(monkeypatch):
+    """A weekly list was 223.000 characters: a fifth was indentation (issue 213)."""
+    monkeypatch.setattr(registry, "STORES", {"guess": GuessStore})
+    async with Client(server.mcp, mode="legacy") as client:
+        result = await client.call_tool(
+            "compare_basket", {"items": ["kyllingelår"], "stores": ["guess"]}
+        )
+    text = "".join(c.text for c in result.content if c.type == "text")
+    assert "\n" not in text and '": ' not in text and "å" in text  # one line, Danish as written
+    product = json.loads(text)["stores"]["guess"]["lines"][0]["product"]
+    assert product["id"] and None not in product.values()
+
+
 def test_singular_and_plural_match():
     line = best_match("bananer", [p("x", "b", "Banan øko.", "3.00", "1 stk")])
     assert line.product.id == "b" and line.sure  # singular and plural are the same product
@@ -435,8 +449,8 @@ def test_guesses_stay_out_of_the_verdict():
         for n, lines in {"a": [good, good], "b": [good, guess]}.items()
     }
     quotes["a"].lines[1] = compare.BasketLine("pasta", 1, good.product, Decimal(50), True)
-    verdict = compare.verdict(quotes)
-    assert verdict["comparable_totals"] == {"a": Decimal(20), "b": Decimal(20)}  # pasta left out
+    result = verdict(quotes)
+    assert result["comparable_totals"] == {"a": Decimal(20), "b": Decimal(20)}  # pasta left out
 
 
 def test_flavour_word_is_not_the_product():
@@ -826,7 +840,52 @@ def test_candidates_let_the_caller_swap():
     line = best_match("bananer", [shallot, banana, cheap])
     ids = [a["id"] for a in line.candidates[1:]]
     assert line.product.id not in ids and len(ids) == 2
-    assert {"id", "name", "size", "quantity", "line_total", "note"} <= set(line.candidates[1:][0])
+    assert {"id", "name", "size", "quantity", "line_total"} <= set(line.candidates[1:][0])
+
+
+@pytest.mark.parametrize(
+    ("item", "wrong", "right"),
+    [  # seen live, all three were `sure: true` with the wrong product first
+        ("dild", ("Bornholmer Dild Snaps (32%)", "69.95", "0,50 l"), ("Dild", "10.00", "7 cm pt.")),
+        ("hvidløg", ("NAANBRØD, HVIDLØG", "12.20", "260 g"), ("ØKO. HVIDLØG", "4.00", "1 stk")),
+        (
+            "2 x kikærter",
+            ("Fusilli af majs og kikærter", "14.25", "500 g"),
+            ("Kikærter", "7.70", "240 g"),
+        ),
+    ],
+)
+def test_no_amount_and_several_names_that_fit_is_never_sure(item, wrong, right):
+    """The price alone chose: the line says so, and the right product is a candidate."""
+    line = best_match(item, [p("x", "w", *wrong), p("x", "r", *right)])
+    assert not line.sure and "2 varer passer lige godt på navnet" in line.note
+    assert {c["id"] for c in line.candidates} == {"w", "r"}
+
+
+def test_one_name_that_fits_or_an_amount_on_the_line_stays_sure():
+    only = [p("x", "d", "Dild", "10.00", "1 stk"), p("x", "o", "Persille", "9.00", "1 stk")]
+    assert best_match("dild", only).sure  # nothing else fits the name
+    milk = [p("x", "a", "Mælk", "10.00", "1 l"), p("x", "b", "Mælk øko", "12.00", "1 l")]
+    line = best_match("mælk 1 l", milk)
+    assert line.sure and "passer lige godt" not in (line.note or "")  # the amount chose
+
+
+def test_a_line_with_nothing_to_say_has_no_note():
+    """Seen live at REMA: "note": "" on the line and on every candidate."""
+    line = best_match("mælk 1 l", [p("x", "m", "Mælk", "10.00", "1 l")])
+    assert line.sure and line.note is None and "note" not in line.candidates[0]
+
+
+def test_the_no_amount_hint_stands_once_on_the_line_and_other_notes_stay():
+    """Seen live: the same sentence on all 5 candidates was a quarter of them (issue 213)."""
+    fits = p("x", "a", "Bananer", "3.00", "1 stk")
+    blend = p("x", "b", "Bananer m. 50% æble", "2.00", "1 stk")
+    line = best_match("bananer", [fits, blend, p("x", "c", "Bananer øko", "4.00", "1 stk")])
+    assert "Ingen mængde på listen" in line.note  # the line still says it
+    notes = [c.get("note", "") for c in line.candidates]
+    assert not any("Ingen mængde" in n for n in notes)  # no candidate repeats it
+    assert any("Tjek varen" in n for n in notes)  # what is about one product stays on it
+    assert all("note" not in c or c["note"] for c in line.candidates)  # no empty note
 
 
 def test_candidates_skip_store_guesses():
@@ -1199,3 +1258,20 @@ def test_a_guess_is_still_the_suggestion_marked_no_name_match():
     line = best_match("pasta", [p("x", "pe", "Penne", "10.00", "500 g")])
     assert line.guess and len(line.candidates) == 1
     assert line.candidates[0]["suggested"] and line.candidates[0]["name_match"] == "none"
+
+
+def test_a_short_date_is_shown_and_never_moves_the_product():
+    """ADR 0020: the caller knows the day of the meal, the code does not."""
+    from dataclasses import replace
+    from datetime import date
+
+    short = replace(
+        p("x", "s", "Hakket kyllingekød 7-10%", "20.00", "400 g / Sidste anv. dato: 04-12-2026"),
+        use_by=date(2026, 12, 4),
+    )
+    fresh = p("x", "f", "Hakket kyllingekød 3-7%", "35.00", "400 g")
+    line = best_match("hakket kyllingekød 400 g", [short, fresh])
+    assert line.product.id == "s" and line.sure
+    assert line.candidates[0]["use_by"] == date(2026, 12, 4)
+    assert line.product.use_by == date(2026, 12, 4)  # the line's product is the Product itself
+    assert "use_by" not in line.candidates[1]  # unknown is left out

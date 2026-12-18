@@ -25,7 +25,7 @@ Other ways, checked in this order:
 2. The keychain (above). Recommended.
 3. A file `~/.config/handle-mcp/<store>.json`, written by `--from-env` below. It holds the session, not the password, and the server refuses it unless only you can read it (`chmod 600`). Windows has no file modes, so there it relies on your user profile's permissions ([ADR 0004](adr/0004-windows-has-no-file-modes.md)).
 
-**Headless / AI agent.** No terminal and no keychain (a Linux server, a container, an agent that sets itself up)? Put the login in env vars for one command, which logs in and writes the session to `~/.config/handle-mcp/<store>.json` with `chmod 600`:
+**Headless / AI agent.** No terminal and no keychain (a Linux server, a Raspberry Pi with no screen, a container, an agent that sets itself up)? If `login` says the keychain gave no answer, this is the way. On a Linux desktop the keychain gets 30 seconds; a locked one that you unlock later works on the next run. Put the login in env vars for one command, which logs in and writes the session to `~/.config/handle-mcp/<store>.json` with `chmod 600`:
 
 ```sh
 HANDLE_NEMLIG_EMAIL=you@example.com HANDLE_NEMLIG_PASSWORD='...' \
@@ -35,6 +35,14 @@ HANDLE_NEMLIG_EMAIL=you@example.com HANDLE_NEMLIG_PASSWORD='...' \
 The env vars are only needed for that one command; the MCP server reads the file afterwards. Remove them again: the file has no password. `handle-mcp logout <store>` removes the file. Nothing is written when the login fails.
 
 Without any login, `list_offers` still works for nemlig; `search_products` needs a login (nemlig's search answers 500 without one). BilkaToGo needs a login for everything: the store, prices and offers follow your delivery address. REMA 1000's search and offers need no login; its pickup times do.
+
+**A store that does not deliver to you.** Every tool uses all stores unless the call names some. Set `HANDLE_STORES` to the stores you use, and a call that names none uses only those:
+
+```sh
+claude mcp add handle -e HANDLE_STORES=bilkatogo,rema1000 -- uvx handle-mcp@latest
+```
+
+A call that names stores still wins. The error for a missing login says the same.
 
 **2. BilkaToGo:** choose home delivery (not pickup) once on bilkatogo.dk. The server reads the store and fees from your cart.
 

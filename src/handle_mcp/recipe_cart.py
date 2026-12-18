@@ -72,11 +72,12 @@ def plan(
 
 
 def in_cart(cart: Any) -> dict[str, int]:
-    """Product id → quantity in the cart now."""
-    return {
-        str(ln["product_id"]): int(ln["quantity"])
-        for ln in (_dict(x) for x in _dict(cart).get("lines") or [])
-    }
+    """Product id → quantity in the cart now, a recipe's lines included (nemlig)."""
+    counts: dict[str, int] = {}
+    for ln in (_dict(x) for x in _dict(cart).get("lines") or []):
+        pid = str(ln["product_id"])
+        counts[pid] = counts.get(pid, 0) + int(ln["quantity"])
+    return counts
 
 
 def report(lines: dict[str, dict], before: dict[str, int], results: list[Any]) -> list[dict]:
