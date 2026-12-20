@@ -24,6 +24,8 @@ from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Any
 
+from handle_mcp.models import IMAGES, Product
+
 REDACTED = "[fjernet af handle-mcp]"
 
 PERSONAL_KEYS = frozenset(
@@ -151,7 +153,11 @@ def _scrub_item(key: Any, value: Any) -> Any:
 def jsonable(value: Any) -> Any:
     """Store models (dataclasses, Decimal, dates) as plain JSON values, before scrub()."""
     if dataclasses.is_dataclass(value) and not isinstance(value, type):
-        return jsonable(dataclasses.asdict(value))
+        # Field by field, so a product inside a cart or a quote is seen as a product here.
+        plain = {f.name: jsonable(getattr(value, f.name)) for f in dataclasses.fields(value)}
+        if isinstance(value, Product) and not IMAGES.get():
+            del plain["image"]  # a picture is in an answer only when the caller asked (ADR 0024)
+        return plain
     if isinstance(value, dict):
         return {k: jsonable(v) for k, v in value.items()}
     if isinstance(value, list | tuple):
