@@ -4,8 +4,8 @@
 
 An app that shows a shopping list wants the picture of the product that was picked. The
 stores have one per product, but no answer carried it. A link per product also makes every
-answer longer: a `compare_basket` with 30 lines in three stores and 5 candidates each would carry 450 links
-that most callers never show.
+answer longer: a `compare_basket` with 30 lines in three stores and 5 candidates each would
+carry 450 links that most callers never show.
 
 ## The decision
 
