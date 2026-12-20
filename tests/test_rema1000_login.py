@@ -4,6 +4,7 @@ import asyncio
 import base64
 import io
 import json
+import logging
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
@@ -53,6 +54,7 @@ class FakeSite:
         self.access = jwt(NOW + timedelta(hours=1))
         self.renewed = jwt(NOW + timedelta(hours=2))
         self.login_status = 200
+        self.login_waf = False  # the login call carries AWS WAF's header
         self.login_next = "http://login.rema1000.dk/authorize?code=1"  # REMA answers http://
         self.refresh_status = 200
         self.refresh_token = "r1"  # the one REMA takes now
@@ -71,8 +73,9 @@ class FakeSite:
             return httpx.Response(200, text="<html>login</html>")
         if host == "cphapp.rema1000.dk" and path == "/api/oauth2/login":
             assert json.loads(req.content) == {"email": "a@example.com", "password": "hemmelig"}
-            if self.login_status == 202:  # AWS WAF: solve a challenge first
-                return httpx.Response(202, headers={"x-amzn-waf-action": "challenge"})
+            if self.login_waf or self.login_status == 202:  # AWS WAF: solve a challenge first
+                headers = {"x-amzn-waf-action": "challenge"} if self.login_waf else {}
+                return httpx.Response(self.login_status, headers=headers)
             if self.login_status != 200:
                 return httpx.Response(self.login_status, json={"message": "nej"})
             if self.login_next is None:
@@ -179,12 +182,24 @@ async def test_login_answer_without_redirect_uri_stops(store, site, env_login):
         await store.check_login()
 
 
-async def test_waf_challenge_on_login_is_a_bot_check_never_worked_around(store, site, env_login):
-    site.login_status = 202
+@pytest.mark.parametrize("status, header", [(202, True), (202, False), (403, True), (405, True)])
+async def test_waf_challenge_on_login_is_a_bot_check_never_worked_around(
+    store, site, env_login, status, header
+):
+    site.login_status, site.login_waf = status, header
     with pytest.raises(StoreError, match="bot-tjek på login"):
         await store.check_login()
     assert store.session() is None
     assert site.calls("/authorize") == 0 and site.calls("/api/auth/callback/rema") == 0
+
+
+async def test_the_login_log_holds_names_only(store, site, env_login, caplog):
+    caplog.set_level(logging.INFO)
+    await store.check_login()
+    assert "shop.rema1000.dk/api/auth/callback/rema answered 302" in caplog.text
+    assert "access_token" in caplog.text  # the name
+    for secret in ("hemmelig", "a@example.com", site.access, "r1", "s1", "lb1", "code=1"):
+        assert secret not in caplog.text
 
 
 @pytest.mark.parametrize("status", [400, 401, 422])
