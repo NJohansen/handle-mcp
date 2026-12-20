@@ -27,8 +27,14 @@ from handle_mcp.app import (
     _persons,
     _tool,
 )
+from handle_mcp.models import pictures
 from handle_mcp.stores import OFFER_CATEGORIES
 from handle_mcp.verdict import verdict
+
+Images = Annotated[
+    bool,
+    Field(description="True adds `image` to each product: the store's link to its picture."),
+]
 
 
 @_tool(READ)
@@ -40,13 +46,15 @@ async def search_products(
         Literal["relevance", "price", "unit_price"],
         Field(description='"unit_price" is per kg/l/stk.'),
     ] = "relevance",
+    images: Images = False,
 ) -> dict:
     """Search products in one or more stores. Returns price, price per kg/l, offers and EAN when
     known, and use_by: the pack's last date when the store writes one (nemlig only). Stores rank by
     relevance and put cheap products far down: when the human asks for the cheapest, use
     sort="unit_price" (per kg/l/stk) or "price". For a whole shopping list, use compare_basket."""
     limit = max(1, min(limit, MAX_RESULTS))
-    return _out(await _each(_names(stores), lambda s: compare.search(s, query, limit, sort)))
+    with pictures(images):
+        return _out(await _each(_names(stores), lambda s: compare.search(s, query, limit, sort)))
 
 
 @_tool(READ)
@@ -249,6 +257,7 @@ async def compare_basket(
         list[str], Field(description='One line per item with the amount, e.g. "rugbrød 1 kg".')
     ],
     stores: StoreNames = None,
+    images: Images = False,
 ) -> dict:
     """Price a shopping list in each store, e.g. ["2 x letmælk 1 l", "rugbrød", "æg 10 stk"].
     Write the amount you need ("fior di latte 300 g"), not a pack size. Units: g, kg, ml, cl, dl,
@@ -267,9 +276,12 @@ async def compare_basket(
         raise ToolError("Indkøbslisten er tom.")
     if len(items) > MAX_ITEMS:
         raise ToolError(f"Højst {MAX_ITEMS} varer pr. liste.")
-    quotes = await _each(_names(stores), lambda s: compare.quote(s, items))
-    hints = units.notes(items)  # once, not per store: "2 dåser" was read as 2 packs
-    answer = _out({"stores": quotes, **verdict(quotes), **({"item_notes": hints} if hints else {})})
+    with pictures(images):  # the candidates are written while the stores are read
+        quotes = await _each(_names(stores), lambda s: compare.quote(s, items))
+        hints = units.notes(items)  # once, not per store: "2 dåser" was read as 2 packs
+        answer = _out(
+            {"stores": quotes, **verdict(quotes), **({"item_notes": hints} if hints else {})}
+        )
     for quote in answer["stores"].values():  # "Unknown facts are left out": 8 nulls per line
         for line in quote.get("lines", []):
             if line.get("product"):

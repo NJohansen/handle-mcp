@@ -29,6 +29,7 @@ from handle_mcp.models import (
     Product,
     QuantityResult,
     StoreTerms,
+    picture,
 )
 from handle_mcp.stores import StoreError, expired, has_login, load_login, save_session
 from handle_mcp.stores._http import request
@@ -316,6 +317,7 @@ class BilkaStore(BilkaRecipesMixin, BilkaNutritionMixin):
                         f"storeData.{sid}",
                         "isInCurrentLeaflet",
                         "leafletTitle",  # the leaflet's name for the offer
+                        "images",  # links to the product's pictures, the first is the pack
                     ]
                 ),
             }
@@ -358,6 +360,7 @@ class BilkaStore(BilkaRecipesMixin, BilkaNutritionMixin):
             unit_price=_kr(shown or store.get("unitsOfMeasurePrice")) if unit else None,
             unit=UNITS.get(unit, unit or None),
             ean=hit.get("gtin") or None,
+            image=next(map(picture, hit.get("images") or []), None),
             on_offer=bool(offer),
             offer_text=text,
             before_price=before if offer else None,

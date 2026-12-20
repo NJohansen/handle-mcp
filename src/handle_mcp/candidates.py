@@ -25,6 +25,7 @@ from handle_mcp.match import (
     processed,
     score,
 )
+from handle_mcp.models import IMAGES
 from handle_mcp.pricing import packs, too_much
 
 LIMIT = 5
@@ -67,6 +68,7 @@ def brief(item: str, line: Any, suggested: bool = False) -> dict[str, Any]:
         "unit": get(p, "unit"),
         "offer_text": get(p, "offer_text"),
         "use_by": get(p, "use_by"),  # the pack's last date: the caller knows the meal's day
+        "image": get(p, "image") if IMAGES.get() else None,  # only when the caller asked
         "category": get(p, "category"),  # 'Konserves': a human (and the live list) sees canned
         "oeko": is_oeko(p),
         "note": line.note,

@@ -16,7 +16,7 @@ from typing import Any
 
 import httpx
 
-from handle_mcp.models import Order, Product
+from handle_mcp.models import Order, Product, picture
 from handle_mcp.stores import StoreError
 from handle_mcp.stores._http import request
 from handle_mcp.stores.rema1000.auth import API, HEADERS, NAME, SHOP, RemaAuthMixin
@@ -122,6 +122,7 @@ def product(hit: dict, now: datetime | None = None, advertised: bool = False) ->
     cat = (hit.get("category") or {}).get("name")
     unit = str(period.get("compare_unit") or "").lower().rstrip(".")
     barcodes = [b for b in hit.get("barcodes") or [] if isinstance(b, str)]
+    images = hit.get("images") if isinstance(hit.get("images"), list) else []
     most = period.get("max_quantity")
     return Product(
         store="rema1000",
@@ -133,6 +134,7 @@ def product(hit: dict, now: datetime | None = None, advertised: bool = False) ->
         unit_price=_money(period.get("compare_unit_price")),
         unit=UNITS.get(unit, unit or None),
         ean=barcodes[0] if barcodes else None,
+        image=next((picture(i.get("medium")) for i in images if isinstance(i, dict)), None),
         on_offer=on_offer,
         offer_text=_offer_text(period, LEAFLET in labels) if on_offer else None,
         before_price=before,
