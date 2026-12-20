@@ -71,8 +71,12 @@ class FakeSite:
             return httpx.Response(200, text="<html>login</html>")
         if host == "cphapp.rema1000.dk" and path == "/api/oauth2/login":
             assert json.loads(req.content) == {"email": "a@example.com", "password": "hemmelig"}
+            if self.login_status == 202:  # AWS WAF: solve a challenge first
+                return httpx.Response(202, headers={"x-amzn-waf-action": "challenge"})
             if self.login_status != 200:
                 return httpx.Response(self.login_status, json={"message": "nej"})
+            if self.login_next is None:
+                return httpx.Response(200, json={})
             return httpx.Response(200, json={"redirect_uri": self.login_next})
         if host == "login.rema1000.dk" and path == "/authorize":
             where = "https://shop.rema1000.dk/api/auth/callback/rema?code=1"
@@ -167,6 +171,20 @@ async def test_login_keeps_the_cookies_never_the_password(store, site, env_login
     assert site.calls("/authorize") == 1  # http:// became https://
     assert site.calls("/konto") == 0  # stops at the callback
     assert not store._client.cookies.jar and not store._auth.cookies.jar  # in the session only
+
+
+async def test_login_answer_without_redirect_uri_stops(store, site, env_login):
+    site.login_next = None
+    with pytest.raises(StoreError, match="uden videre sti"):
+        await store.check_login()
+
+
+async def test_waf_challenge_on_login_is_a_bot_check_never_worked_around(store, site, env_login):
+    site.login_status = 202
+    with pytest.raises(StoreError, match="bot-tjek på login"):
+        await store.check_login()
+    assert store.session() is None
+    assert site.calls("/authorize") == 0 and site.calls("/api/auth/callback/rema") == 0
 
 
 @pytest.mark.parametrize("status", [400, 401, 422])

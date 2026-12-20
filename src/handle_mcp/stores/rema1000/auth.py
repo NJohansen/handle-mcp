@@ -237,10 +237,19 @@ class RemaAuthMixin:
             follow_redirects=False,
         )
         status = resp.status_code
+        log.info("REMA 1000 login: the login call answered %s, set %s", status,
+                 sorted(resp.cookies.keys()) or "no cookies")  # fmt: skip
         if status in (400, 401, 422):
             raise StoreError("REMA 1000 afviser login. Tjek email og kodeord.")
         if status == 403 or 300 <= status < 400:
             raise queue()
+        if status == 202 or "x-amzn-waf-action" in resp.headers:
+            # AWS WAF asks the caller to solve a challenge first (seen 2026-12-20). Nothing
+            # was logged in. Never worked around.
+            raise StoreError(
+                "REMA 1000 har sat et bot-tjek på login. handle-mcp omgår det ikke, "
+                "så login hos REMA 1000 virker ikke lige nu."
+            )
         if status >= 300:
             raise StoreError(f"REMA 1000 login fejlede ({status}).")
         try:
@@ -282,6 +291,9 @@ class RemaAuthMixin:
                 follow_redirects=False,
             )  # fmt: skip
             where = resp.headers.get("location")
+            # Host, path and cookie names only: the query holds the login's codes.
+            log.info("REMA 1000 login: %s%s answered %s, set %s", host, u.path,
+                     resp.status_code, sorted(resp.cookies.keys()) or "no cookies")  # fmt: skip
             if stop(u) or not 300 <= resp.status_code < 400 or not where:
                 if resp.status_code >= 400:
                     raise StoreError(f"REMA 1000 login fejlede ({resp.status_code}).")
