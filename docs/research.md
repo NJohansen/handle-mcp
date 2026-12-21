@@ -151,10 +151,10 @@ Kilde: [McAndersDK/handle-mcp-go](https://github.com/McAndersDK/handle-mcp-go) (
 ## Næringsindhold (2026-11-11)
 
 - **BilkaToGo:** Algolia-indekset har `infos` med kode `nutritional_100`: rækker `{type: 2, title, value}`, første række "Næringsindhold pr." = "100 g", "Energi" to gange ("233 kJ", "55 kcal"). Kommer også med i en almindelig søgning, når `infos` er i `attributesToRetrieve`. Opslag på `objectID` virker uden login. `energyInfo` findes, men er tom.
-- **nemlig:** `GET productbff/api/web/productDetails/{id}` med den anonyme token: `product.detailDeclaration[].tableHeader` ("Næringsindhold pr. 100 ml") og `tableItems` ([label, værdi], "329 kJ / 78 Kcal"). Ét kald pr. vare. Ingen EAN, hverken her eller i søgningen.
+- **nemlig:** `GET productbff/api/web/productDetails/{id}` med den anonyme token: `product.detailDeclaration[].tableHeader` ("Næringsindhold pr. 100 ml") og `tableItems` ([label, værdi], "329 kJ / 78 Kcal"). Ét kald pr. vare. Ingen EAN i søgningen; varesiden har den nu (se Oprindelsesland og EAN).
 - **REMA 1000:** `GET api/v3/products/{id}?include=nutrition_info` uden login, som produktsiden selv spørger: `nutrition_info` = `[{name, value}]` ("Energi" = "318 KJ / 75 kcal", "Fedt" = "< 0,5", ingen enhed). Tabellen siger "Pr. 100 g/ml"; prisens `compare_unit` (kg/ltr) siger hvilken. Søgningen har den ikke (dens `declaration` er ingredienserne). Ukendt id: 404. Siden har også `POST api/v3/batch`, som vi ikke bruger.
 - **Frisk kød** (hakket oksekød, flanksteak) og bananer har ingen deklaration i nogen af butikkerne. REMA har dog tal for hakket hvidkål.
-- **Open Food Facts** har samme tal som Bilka for skyr (EAN 5711953011399), men mangler frisk kød. Ikke brugt: nemlig har ingen EAN, og Bilka har tallene selv.
+- **Open Food Facts** har samme tal som Bilka for skyr (EAN 5711953011399), men mangler frisk kød. Ikke brugt: Bilka har tallene selv.
 
 ## Tilbud pr. kategori (2026-11-14, kun GET)
 
@@ -171,6 +171,12 @@ Kilde: [McAndersDK/handle-mcp-go](https://github.com/McAndersDK/handle-mcp-go) (
 - **REMA 1000:** hvert hit har `labels[] {id, name}`: 5/6 Økologi, 70 Dansk, 40 Nøglehul, 37 Laktose fri, 38 Gluten fri, 201-203 Bedre dyrevelfærd 1-3, 95 Rainforest Alliance, 2 REMA1000, 9001 Avisvare. `filter[labels]=<id>` virker for hvert af dem.
 - **Fisk (live 2026-12-18):** nemlig har `msc` "MSC-mærket" og `asc`. REMA 1000 har mærkerne "MSC" og "ASC". BilkaToGo har `mscLabel`; intet ASC-mærke set. Ingen butik har et mærke for friland.
 
+
+## Oprindelsesland og EAN (2026-12-18, kun GET)
+
+- **REMA 1000:** søgesvaret har `origin_country` (en kode: "ES", "ØØ" = se varen, `null` på pakkede varer) og `info`, en tekst med "Oprindelsesland: Spanien". Fisk har "Fangstområde: Norge" og "Produktionsmetode: Opdræt". `barcodes` kan have mange koder; den første kan være en kort butikskode ("25064100").
+- **BilkaToGo:** hvert hit har `countryOfOrigin`, en liste med danske navne (["Spanien"], ["Danmark", "Holland", "Tyskland"]). Tom på de fleste pakkede varer. Skal bedes om i `attributesToRetrieve`.
+- **nemlig:** søgningen siger intet land og ingen EAN. Varesiden (`productDetails/{id}`, anonym token) har "**Oprindelsesland:** Spanien" i `detailGeneral` og `structuredData` med schema.org `gtin` ("5711865714562"). Løs frugt og grønt har nemligs eget nummer med nuller foran ("00000000539616"), ingen stregkode.
 ## Bekræftet live (2026-11-01, hjemlevering valgt)
 
 - **BilkaToGo `Cart`:** `stat.delivery_price` = 39 kr (levering) + 39 kr (pakkeservice), minimumskøb 500 kr. Hjemlevering ses på `deliveryAddress.dawa_uid` / `recipient_name`.
@@ -181,7 +187,7 @@ Kilde: [McAndersDK/handle-mcp-go](https://github.com/McAndersDK/handle-mcp-go) (
 
 Hvis du finder svaret i DevTools → Network (Fetch/XHR): kopier kun URL og svar-felter, aldrig cookies, og læg et redigeret svar i `tests/fixtures/`.
 
-1. **nemlig:** står EAN/GTIN på produktsiden (`/webapi/…/product`)? Søgesvaret har det ikke.
+1. **nemlig:** står EAN/GTIN på produktsiden (`/webapi/…/product`)? Søgesvaret har det ikke. Svar 2026-12-18: ja, på varesiden (se Oprindelsesland og EAN).
 2. **nemlig:** hvad svarer API'et på en forældet `Version`-header? (I dag: `HANDLE_NEMLIG_APP_VERSION` kan sættes som env var.)
 
 Indtil da matcher v1 på navn + mængde i stedet for EAN hos nemlig.

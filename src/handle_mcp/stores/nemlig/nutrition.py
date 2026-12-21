@@ -3,7 +3,9 @@
 GET productbff/api/web/productDetails/{id}: `product.detailDeclaration[]` has `tableHeader`
 ("Næringsindhold pr. 100 ml", "") and `tableItems` ([label, value] rows). Works with the
 anonymous token (seen live 2026-11-11). One call per product, so search does not use it.
-No EAN in it. Shapes: tests/fixtures/nemlig/README.md.
+The same page says the country ("**Oprindelsesland:** Spanien" in `detailGeneral`) and the
+barcode (`structuredData`, the schema.org Product's `gtin`, seen live 2026-12-18): search says
+neither (ADR 0025). Shapes: tests/fixtures/nemlig/README.md.
 """
 
 from __future__ import annotations
@@ -21,6 +23,24 @@ NO_LABEL = "nemlig viser ingen næringsdeklaration for varen (ofte frisk kød, f
 UNKNOWN = "nemlig kender ikke varen."
 
 
+def origin(general: Any) -> list[str] | None:
+    """'**Oprindelsesland:** Spanien, Italien' in the page's facts."""
+    found = re.search(r"\*\*Oprindelsesland:\*\*\s*([^\n]+)", str(general or ""))
+    names = [n.strip(" *") for n in re.split(r",| og ", found[1])] if found else []
+    return [n for n in names if n] or None
+
+
+def ean(data: dict) -> str | None:
+    """The page's schema.org gtin. Loose produce has nemlig's own number, padded with zeros
+    ("00000000539616"): that is no barcode a pack carries."""
+    graph = (data.get("structuredData") or {}).get("@graph") or []
+    item = next((n for n in graph if isinstance(n, dict) and n.get("@type") == "Product"), {})
+    code = str(item.get("gtin") or "")
+    code = code[1:] if len(code) == 14 and code.startswith("0") else code
+    real = code.isdigit() and len(code) in (8, 13) and not code.startswith(("0000", "2"))
+    return code if real else None
+
+
 def product_nutrition(product_id: str, data: dict) -> ProductNutrition:
     p = data["product"]
     label, per = None, None
@@ -36,6 +56,8 @@ def product_nutrition(product_id: str, data: dict) -> ProductNutrition:
         name=p.get("title") or None,
         nutrition=label,
         reason=None if label else NO_LABEL,
+        origin=origin(p.get("detailGeneral")),
+        ean=ean(data),
     )
 
 

@@ -41,6 +41,8 @@ Every product also has `labels`: the store's own marks, as the store writes them
 
 The stores have more marks than these (Fairtrade, Vegansk, Frost). They pass through too. No store has a mark for free-range.
 
+Every product also has `origin`: the countries as the store names them (`["Spanien"]`), or `null` when the store does not say ([ADR 0025](adr/0025-origin-is-the-stores-own-word.md)). `null` is unknown, never "not from" a country. BilkaToGo and REMA 1000 say it in search. nemlig says it only on the product page: `get_nutrition` gives nemlig's `origin` and `ean`, which its search does not.
+
 `image` is not one of these fields unless the call says `images: true`: then it is the store's link to the product's picture (nemlig, BilkaToGo and REMA 1000), or `null` when the store gives none. Nothing is fetched or kept.
 
 `compare_basket` candidates and the `product` on each line list only the facts that are known, to stay short: a fact that is not there is not known. The hint that a line has no amount stands once, in the line's `note`, not on each candidate. Every tool answers JSON on one line.
