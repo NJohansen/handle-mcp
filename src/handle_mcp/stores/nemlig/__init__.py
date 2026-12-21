@@ -26,6 +26,7 @@ from handle_mcp.models import (
     Product,
     QuantityResult,
     StoreTerms,
+    picture,
 )
 from handle_mcp.stores import NotFound, StoreError, expired, has_login, load_login, save_session
 from handle_mcp.stores._http import request
@@ -369,6 +370,7 @@ class NemligStore(RecipesMixin, OffersMixin, DeliveryMixin, NutritionMixin):
             brand=hit.get("Brand") or None,
             size=hit.get("Description") or None,
             use_by=use_by(hit.get("Description")),
+            image=picture(hit.get("PrimaryImage")),
             unit_price=_money(campaign.get("CampaignUnitPrice"))
             if pay is not None
             else _money(hit.get("UnitPriceCalc")),

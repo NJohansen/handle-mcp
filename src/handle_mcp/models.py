@@ -2,9 +2,32 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import Decimal
+from typing import Any
+
+# Does this tool call ask for product pictures? Off unless the caller says `images`: a link per
+# product makes every answer longer, and most callers show no picture (ADR 0024).
+IMAGES: ContextVar[bool] = ContextVar("images", default=False)
+
+
+@contextmanager
+def pictures(wanted: bool) -> Iterator[None]:
+    """Answers written inside carry `image` on a product when `wanted`."""
+    token = IMAGES.set(wanted)
+    try:
+        yield
+    finally:
+        IMAGES.reset(token)
+
+
+def picture(link: Any) -> str | None:
+    """The store's link to a picture, or None for anything that is no https link."""
+    return link if isinstance(link, str) and link.startswith("https://") else None
 
 
 @dataclass
@@ -30,6 +53,7 @@ class Product:
     use_by: date | None = None  # the pack's last date, when the store says it (ADR 0020)
     # The store's own marks, as the store writes them: "Økologi", "Nøglehulsmærket" (ADR 0023)
     labels: list[str] = field(default_factory=list)
+    image: str | None = None  # the store's link to its picture; in an answer only when asked
 
 
 @dataclass

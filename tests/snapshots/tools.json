@@ -118,6 +118,12 @@
      "default": null,
      "description": "Stores to ask, e.g. [\"nemlig\", \"rema1000\"]. Leave out to ask every store.",
      "title": "Stores"
+    },
+    "images": {
+     "default": false,
+     "description": "True adds `image` to each product: the store's link to its picture.",
+     "title": "Images",
+     "type": "boolean"
     }
    },
    "required": [
@@ -565,6 +571,12 @@
      ],
      "title": "Sort",
      "type": "string"
+    },
+    "images": {
+     "default": false,
+     "description": "True adds `image` to each product: the store's link to its picture.",
+     "title": "Images",
+     "type": "boolean"
     }
    },
    "required": [

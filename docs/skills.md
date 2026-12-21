@@ -12,6 +12,7 @@ The server finds and counts. Your skill or agent picks. Taste, favourites, budge
 | `line_total` | Cost for that amount, offers included. Compare on this |
 | `price`, `unit_price`, `unit` | Price per pack, and per kg, l or stk |
 | `offer_text` | The store's offer, e.g. `2 for 30` |
+| `image` | The store's link to the picture. Only with `images: true` |
 | `name_match` | `full`, `partial` or `none` (a guess: no word on the list matched) |
 | `size_fits` | `false`: the packs give too much or too little. Left out when sizes cannot be compared |
 | `prepared` | Cold cuts, smoked, breaded |
