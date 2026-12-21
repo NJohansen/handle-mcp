@@ -13,7 +13,7 @@ import json
 import logging
 import re
 from datetime import date, datetime, time, timedelta
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 from typing import Any
 from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
@@ -29,7 +29,6 @@ from handle_mcp.models import (
     Product,
     QuantityResult,
     StoreTerms,
-    picture,
 )
 from handle_mcp.stores import StoreError, expired, has_login, load_login, save_session
 from handle_mcp.stores._http import request
@@ -40,6 +39,7 @@ from handle_mcp.stores.bilkatogo.algolia import (
     category_filter,
 )
 from handle_mcp.stores.bilkatogo.nutrition import BilkaNutritionMixin
+from handle_mcp.stores.bilkatogo.products import SEARCH_FIELDS, _kr, product
 from handle_mcp.stores.bilkatogo.recipes import BilkaRecipesMixin
 
 log = logging.getLogger(__name__)
@@ -53,7 +53,6 @@ API = "https://api.bilkatogo.dk/api"
 JWT_SECONDS = 86400
 FEE_GROUPS = {"Emballage", "Services"}  # cart groups that are fees, not products
 TZ = ZoneInfo("Europe/Copenhagen")
-UNITS = {"kg": "kg", "ltr": "l", "l": "l", "stk": "stk"}
 STATUS = {  # Bilka's codes → the words the website shows
     "Bestilt": "Modtaget",
     "Ubehandlet": "Under behandling",
@@ -66,23 +65,6 @@ UNKNOWN_MODE = (
     "BilkaToGo viser ikke, om kurven er sat til hjemlevering eller afhentning. "
     "Vælg det på bilkatogo.dk."
 )
-
-
-GENERIC_OFFERS = {"Se Her"}  # offerDescription with no real text (docs/research.md)
-
-
-def _kr(ore: Any) -> Decimal:
-    try:
-        return Decimal(str(ore or 0)).scaleb(-2)
-    except (InvalidOperation, ValueError) as exc:
-        raise StoreError(f"BilkaToGo sendte et ukendt beløb: {ore!r}.") from exc
-
-
-def _campaign(offer: str | None) -> str | None:
-    """'Skarp pris' stays, 'Mix 10 for 25,00' is 'Mix', leaflet offers are 'Tilbud'."""
-    if not offer:
-        return None
-    return offer if offer == "Skarp pris" else "Mix" if offer.startswith("Mix ") else "Tilbud"
 
 
 def _today() -> date:
@@ -305,22 +287,7 @@ class BilkaStore(BilkaRecipesMixin, BilkaNutritionMixin):
                 # when that flavour is not sold. Then retry with fewer words, like nemlig does.
                 "removeWordsIfNoResults": "allOptional",
                 "filters": filters,
-                "attributesToRetrieve": json.dumps(
-                    [
-                        "name",
-                        "brand",
-                        "gtin",
-                        "netcontent",
-                        "productType",
-                        "deepestCategoryPath",
-                        "price",  # the price without the offer
-                        f"storeData.{sid}",
-                        "isInCurrentLeaflet",
-                        "leafletTitle",  # the leaflet's name for the offer
-                        "attributes",  # the marks: "Økomærket DK", "Laktosefri"
-                        "images",  # links to the product's pictures, the first is the pack
-                    ]
-                ),
+                "attributesToRetrieve": json.dumps([*SEARCH_FIELDS, f"storeData.{sid}"]),
             }
         )
         body = {"requests": [{"indexName": ALGOLIA_INDEX, "params": params}]}
@@ -335,46 +302,7 @@ class BilkaStore(BilkaRecipesMixin, BilkaNutritionMixin):
         return [p for p in (self._product(h, sid) for h in hits) if p]
 
     def _product(self, hit: dict, sid: str) -> Product | None:
-        store = (hit.get("storeData") or {}).get(sid)
-        if not store:
-            return None
-        attrs = [a for a in hit.get("attributes") or [] if isinstance(a, dict)]  # the marks
-        unit = (store.get("unitsOfMeasurePriceUnit") or "").rstrip(".").lower()
-        now, normal = _kr(store.get("price")), _kr(hit.get("price"))
-        before = normal if normal > now else None
-        offer = store.get("offerDescription") or None
-        if offer in GENERIC_OFFERS:  # a leaflet offer with no text of its own
-            offer = f"Tilbud, før {before:.2f} kr".replace(".", ",") if before else "Tilbud"
-        leaflet = str(hit.get("leafletTitle") or "").strip() if offer else ""
-        text = (
-            f"{offer} (avisen: {leaflet})" if hit.get("isInCurrentLeaflet") and leaflet else offer
-        )
-        shown = store.get(
-            "unitsOfMeasureShowPrice"
-        )  # with the offer; unitsOfMeasurePrice is without
-        return Product(
-            store=self.name,
-            id=str(hit["objectID"]),
-            name=hit.get("name", ""),
-            price=now,  # what you pay now, offer included
-            brand=hit.get("brand") or None,
-            size=hit.get("netcontent") or None,
-            unit_price=_kr(shown or store.get("unitsOfMeasurePrice")) if unit else None,
-            unit=UNITS.get(unit, unit or None),
-            ean=hit.get("gtin") or None,
-            image=next(map(picture, hit.get("images") or []), None),
-            on_offer=bool(offer),
-            offer_text=text,
-            before_price=before if offer else None,
-            campaign=_campaign(offer),
-            max_per_order=(int(store.get("offerMax") or 0) or None) if offer else None,
-            available=bool(store.get("inStock")),
-            category=" > ".join(
-                x for x in (hit.get("deepestCategoryPath"), hit.get("productType")) if x
-            )
-            or None,
-            labels=[str(a["attributeName"]) for a in attrs if a.get("attributeName")],
-        )
+        return product(hit, sid)
 
     def _cart(self, data: dict) -> Cart:
         stat, address = data.get("stat") or {}, data.get("deliveryAddress") or {}
