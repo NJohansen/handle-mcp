@@ -50,8 +50,8 @@ async def search_products(
 ) -> dict:
     """Search products in one or more stores. Returns price, price per kg/l, offers and EAN when
     known, use_by: the pack's last date when the store writes one (nemlig only), and labels: the
-    store's own marks as the store writes them ("Økologi", "Nøglehulsmærket", "MSC"). A label is
-    never an offer. Stores rank by relevance and put cheap products far down: when the human asks
+    store's own marks as the store writes them, so names differ per store ("Nøglehul",
+    "Nøglehulsmærket", "MSC-mærket", "Frost"). A label is never an offer. Stores rank by relevance and put cheap products far down: when the human asks
     for the cheapest, use sort="unit_price" (per kg/l/stk) or "price". For a whole shopping list,
     use compare_basket."""
     limit = max(1, min(limit, MAX_RESULTS))
