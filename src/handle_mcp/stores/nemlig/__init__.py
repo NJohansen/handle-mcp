@@ -387,6 +387,7 @@ class NemligStore(RecipesMixin, OffersMixin, DeliveryMixin, NutritionMixin):
             if offer and offer.startswith("Gratis")
             else hit.get("CampaignAttribute"),
             max_per_order=limit if offer else None,
+            labels=[x for x in hit.get("Labels") or [] if isinstance(x, str) and x],
         )
 
     async def _basket(self) -> dict:

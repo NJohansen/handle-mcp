@@ -18,7 +18,8 @@ The server finds and counts. Your skill or agent picks. Taste, favourites, budge
 | `prepared` | Cold cuts, smoked, breaded |
 | `processed` | `frost` or `konserves` |
 | `blend` | A mix, e.g. minced meat with vegetables |
-| `oeko` | Organic |
+| `oeko` | Organic: the store's øko mark, else the word in the name or brand |
+| `labels` | The store's own marks, as the store writes them, e.g. `Nøglehulsmærket`, `Laktosefri` ([tools.md](tools.md)) |
 | `note` | Why the line is unsure, in Danish |
 
 Flags that are false and facts that are unknown are left out, to keep the answer small. `sure: false` on a line means: look, or ask the user. When no candidate fits, call `search_products` with other words.

@@ -51,6 +51,8 @@ class Product:
     max_per_order: int | None = None  # offer limit, e.g. 1 for a free gift
     price_over_limit: Decimal | None = None  # price per pack above the offer limit
     use_by: date | None = None  # the pack's last date, when the store says it (ADR 0020)
+    # The store's own marks, as the store writes them: "Økologi", "Nøglehulsmærket" (ADR 0023)
+    labels: list[str] = field(default_factory=list)
     image: str | None = None  # the store's link to its picture; in an answer only when asked
 
 

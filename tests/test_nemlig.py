@@ -1025,3 +1025,22 @@ async def test_search_gives_use_by_from_the_real_capture(store):
     dated = [x for x in products if x.use_by]
     assert [str(x.use_by) for x in dated] == ["2026-11-10"]
     assert "Bedst før" in dated[0].size  # the store's own text stays as it is
+
+
+def test_search_products_carry_nemligs_own_labels(store):
+    hits = fixture("match_hakkede_tomater_30")["Products"]["Products"]
+    eco, premium, plain, keyhole = (store._product(h) for h in hits[:4])
+    assert eco.labels == ["Øko (europæisk)"]
+    assert premium.labels == ["Premium"] and plain.labels == []
+    assert keyhole.labels == ["Nøglehulsmærket", "Premium"]
+
+
+def test_offer_products_carry_nemligs_own_labels():
+    products = [p for b in fixture("offers_page")["pageContent"] for p in b.get("products") or []]
+    steak = next(p for p in products if p["id"] == "5071252")
+    assert offer_product(steak | {"priceOriginal": steak["price"] + 100}, "Priskup").labels == [
+        "Øko (dansk)",
+        "Produceret i Danmark",
+        "Bedre dyrevelfærd (3 hjerter)",
+        "Køl",
+    ]

@@ -71,6 +71,7 @@ def brief(item: str, line: Any, suggested: bool = False) -> dict[str, Any]:
         "image": get(p, "image") if IMAGES.get() else None,  # only when the caller asked
         "category": get(p, "category"),  # 'Konserves': a human (and the live list) sees canned
         "oeko": is_oeko(p),
+        "labels": get(p, "labels") or None,  # the store's own marks
         "note": line.note,
         "suggested": suggested,
         "name_match": "full" if name_score == 1 else "partial" if name_score >= 0.5 else "none",

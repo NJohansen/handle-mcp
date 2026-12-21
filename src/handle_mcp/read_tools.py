@@ -49,7 +49,9 @@ async def search_products(
     images: Images = False,
 ) -> dict:
     """Search products in one or more stores. Returns price, price per kg/l, offers and EAN when
-    known, and use_by: the pack's last date when the store writes one (nemlig only). Stores rank by
+    known, use_by: the pack's last date when the store writes one (nemlig only), and labels: the
+    store's own marks as the store writes them, so names differ per store ("Nøglehul",
+    "Nøglehulsmærket", "MSC-mærket", "Frost"). A label is never an offer. Stores rank by
     relevance and put cheap products far down: when the human asks for the cheapest, use
     sort="unit_price" (per kg/l/stk) or "price". For a whole shopping list, use compare_basket."""
     limit = max(1, min(limit, MAX_RESULTS))
@@ -265,12 +267,13 @@ async def compare_basket(
     many packs and "item_notes" says so: write a weight or volume when you know it. Returns per
     item a suggested product and up to 5 "candidates" (the suggestion first, one øko when found) with
     the cost for the amount and flags: name_match, size_fits, prepared (cold cuts, smoked,
-    breaded), processed (frost/konserves), blend, oeko. The suggestion is a guess by word rules:
-    pick the candidate that fits the user. "sure" false: the code could not tell, so read the
-    names and pick; ask the human when you cannot tell either or none fits (search_products
-    finds more). "use_by" is the pack's last date (nemlig only): check it against the delivery
-    day and the day of the meal. Unknown facts and false flags are left out. Also total incl.
-    fees and minimum order met. Only reads: use set_cart_quantities with the chosen ids after."""
+    breaded), processed (frost/konserves), blend, oeko, labels (the store's own marks, e.g.
+    "Laktosefri"). The suggestion is a guess by word rules: pick the candidate that fits the
+    user. "sure" false: the code could not tell, so read the names and pick; ask the human when
+    you cannot tell either or none fits (search_products finds more). "use_by" is the pack's last
+    date (nemlig only): check it against the delivery day and the day of the meal. Unknown facts
+    and false flags are left out. Also total incl. fees and minimum order met. Only reads: use
+    set_cart_quantities with the chosen ids after."""
     items = [i.strip() for i in items if i.strip()]
     if not items:
         raise ToolError("Indkøbslisten er tom.")

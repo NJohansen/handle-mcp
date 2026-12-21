@@ -163,6 +163,14 @@ Kilde: [McAndersDK/handle-mcp-go](https://github.com/McAndersDK/handle-mcp-go) (
 - **BilkaToGo:** `isInOffer` giver ca. 14.600 varer. `consumerFacingHierarchy.lvl0` er træet bag `deepestCategoryPath` og kan bruges i `filters`. `leafletTitle` og `isInCurrentLeaflet` siger, hvad avisen kalder tilbuddet. `storeData.<butik>.offerUntil` er udfyldt på 1-3 %.
 - **REMA 1000:** `filter[departments]=<id>` filtrerer på afdeling. Ingen kald lister afdelingerne. 191 af avisens 416 varer har `is_advertised: true` og `is_campaign: false`: annonceret fast pris. `filter[is_campaign]` svarer 400.
 
+## Mærker på varer (2026-11-26 og 2026-11-28, kun GET)
+
+- **nemlig:** søgesvaret har `Labels`, en liste med tekster: "Øko (dansk)", "Øko (europæisk)", "Produceret i Danmark", "Nøglehulsmærket", "Glutenfri", "Vegansk", "MSC-mærket", og prismærker som "Discount", "Prismatch", "Premium". Tilbudssiderne (productbff) har de samme som `certificates[] {type, text}`.
+- **nemlig, det nye søgekald:** nemlig.com søger nu med `GET productbff/api/v2/web/search/products?query=&take=&skip=&timeslotId=`. Det virker med den anonyme token og uden `timeslotId`. `items[]` har `type` `product` eller `adCard` (reklame). Filtre på serveren: `organic=true`, `danish=true`, `offers=true`, `priceMatch=true`, `premium=true`; de kan kombineres, og et ukendt filter overses uden fejl. Svaret har IKKE tilbuddets slutdato, kampagnens navn, mærke (brand) eller kategori som egne felter; slutdatoen står kun i `productDetails/{id}` (`end`), ét kald pr. vare. Derfor bruger vi stadig `searchgateway`. Dør det, er dette vejen ud.
+- **BilkaToGo:** hvert hit har `attributes[] {attributeID, attributeName}`: `OrganicLabelDenmark` "Økomærket DK", `OrganicLabelEurope` "Økomærket EU", `KeyholeLabel`, `glutenFreeLabel`, `lactoseFreeLabel`, `danishLabel` (kun 165 varer), `WholeGrainLabel`, `mscLabel`, `Fairtrade`, `sugarFreeLabel`, `nordicSwanLabel`, `astmaAndAllergyLabel`, `rainforestAllianceLabel`, `frozenLabel`. `attributes.attributeID` er en facet og virker i `filters`. Intet mærke for dyrevelfærd. `targetOrganic:1` er ikke det samme som økomærket (21 varer uden mærke): brug det ikke. `properties` er en kortere liste uden "Dansk".
+- **REMA 1000:** hvert hit har `labels[] {id, name}`: 5/6 Økologi, 70 Dansk, 40 Nøglehul, 37 Laktose fri, 38 Gluten fri, 201-203 Bedre dyrevelfærd 1-3, 95 Rainforest Alliance, 2 REMA1000, 9001 Avisvare. `filter[labels]=<id>` virker for hvert af dem.
+- **Fisk (live 2026-12-18):** nemlig har `msc` "MSC-mærket" og `asc`. REMA 1000 har mærkerne "MSC" og "ASC". BilkaToGo har `mscLabel`; intet ASC-mærke set. Ingen butik har et mærke for friland.
+
 ## Bekræftet live (2026-11-01, hjemlevering valgt)
 
 - **BilkaToGo `Cart`:** `stat.delivery_price` = 39 kr (levering) + 39 kr (pakkeservice), minimumskøb 500 kr. Hjemlevering ses på `deliveryAddress.dawa_uid` / `recipient_name`.

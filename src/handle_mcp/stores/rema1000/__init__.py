@@ -145,6 +145,11 @@ def product(hit: dict, now: datetime | None = None, advertised: bool = False) ->
         price_over_limit=_money(period.get("price_over_max_quantity"))
         if on_offer and isinstance(most, int) and most > 0
         else None,
+        labels=[
+            str(lbl["name"])
+            for lbl in hit.get("labels") or []
+            if isinstance(lbl, dict) and lbl.get("name")
+        ],
     )
 
 

@@ -144,6 +144,11 @@ def offer_product(p: dict, campaign: str) -> Product | None:
         available=(p.get("availability") or {}).get("type", "Available") == "Available",
         campaign=campaign,
         max_per_order=limit,
+        labels=[
+            str(c["text"])
+            for c in p.get("certificates") or []
+            if isinstance(c, dict) and c.get("text")
+        ],
     )
 
 

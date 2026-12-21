@@ -525,3 +525,19 @@ async def test_offers_without_a_login_say_why(store, monkeypatch, tmp_path):
     monkeypatch.setattr(registry, "CONFIG_DIR", tmp_path)
     with pytest.raises(StoreError, match="leveringsadresse.*handle-mcp login bilkatogo"):
         await store.offers()
+
+
+async def test_search_asks_for_the_marks_and_products_carry_them(store, fake):
+    products = await store.search("skyr", limit=5)
+    params = json.loads(fake.requests[-1].content)["requests"][0]["params"]
+    assert '"attributes"' in parse_qs(params)["attributesToRetrieve"][0]
+    assert all(p.labels == [] for p in products)  # the 2026-11 capture has `attributes: null`
+    # The shape seen live 2026-11-26 (a lactose-free organic milk); not a capture.
+    hit = fixture("algolia_products")["hits"][0] | {
+        "attributes": [
+            {"attributeID": "KeyholeLabel", "attributeName": "Nøglehulsmærket"},
+            {"attributeID": "OrganicLabelDenmark", "attributeName": "Økomærket DK"},
+            {"attributeID": "lactoseFreeLabel", "attributeName": "Laktosefri"},
+        ]
+    }
+    assert store._product(hit, "1653").labels == ["Nøglehulsmærket", "Økomærket DK", "Laktosefri"]

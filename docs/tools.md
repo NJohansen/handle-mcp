@@ -27,6 +27,20 @@ Every product from `search_products` and `list_offers` has the same fields. Four
 | `price_over_limit` (price per pack above `max_per_order`) | `null` | `null` | when REMA states a price above the offer limit |
 | `use_by` (the pack's last date, ISO date) | when nemlig writes "Sidste anv. dato" or "Bedst før" in the size text | always `null`: not read | always `null`: not read |
 
+Every product also has `labels`: the store's own marks, as the store writes them ([ADR 0023](adr/0023-labels-are-the-stores-own-marks.md)). An empty list when the store sends none. A mark is not an offer: nemlig's "Discount" and "Prismatch" are price marks.
+
+| | nemlig | BilkaToGo | REMA 1000 |
+|---|---|---|---|
+| Organic | `Øko (dansk)`, `Øko (europæisk)` | `Økomærket DK`, `Økomærket EU` | `Økologi` |
+| Danish | `Produceret i Danmark` | `Dansk` | `Dansk` |
+| Keyhole | `Nøglehulsmærket` | `Nøglehulsmærket` | `Nøglehul` |
+| Lactose free | `Laktosefri` | `Laktosefri` | `Laktose fri` |
+| Gluten free | `Glutenfri` | `Glutenfri` | `Gluten fri` |
+| Animal welfare | `Bedre dyrevelfærd (1 hjerte)` to `(3 hjerter)` | none | `Bedre dyrevelfærd 1` to `3` |
+| Fish | `MSC-mærket`, and a mark for ASC | a mark for MSC; none seen for ASC | `MSC`, `ASC` |
+
+The stores have more marks than these (Fairtrade, Vegansk, Frost). They pass through too. No store has a mark for free-range.
+
 `image` is not one of these fields unless the call says `images: true`: then it is the store's link to the product's picture (nemlig, BilkaToGo and REMA 1000), or `null` when the store gives none. Nothing is fetched or kept.
 
 `compare_basket` candidates and the `product` on each line list only the facts that are known, to stay short: a fact that is not there is not known. The hint that a line has no amount stands once, in the line's `note`, not on each candidate. Every tool answers JSON on one line.

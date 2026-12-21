@@ -964,6 +964,27 @@ def test_oeko_is_a_whole_word():
     assert not is_oeko(p("x", "c", "Økonomipakke toiletpapir", "1"))
 
 
+def test_oeko_reads_the_stores_mark_before_the_name():
+    for mark in ("Økologi", "Øko (dansk)", "Økomærket EU"):  # REMA 1000, nemlig, BilkaToGo
+        bananas = p("x", "a", "Bananer", "1")
+        bananas.labels = [mark]
+        assert is_oeko(bananas)
+    plain = p("x", "b", "Bananer", "1")
+    plain.labels = ["Dansk", "Nøglehul"]
+    assert not is_oeko(plain)
+    assert is_oeko({"name": "Bananer", "brand": None, "labels": ["Økologi"]})
+    assert not is_oeko({"name": "Bananer", "brand": None})  # a dict without labels
+
+
+def test_candidates_carry_the_labels_and_leave_out_an_empty_list():
+    eco = p("x", "eco", "Bananer", "30")
+    eco.labels = ["Økologi", "Fairtrade"]
+    line = best_match("bananer", [p("x", "std", "Bananer", "20"), eco])
+    by_id = {c["id"]: c for c in line.candidates}
+    assert by_id["eco"]["labels"] == ["Økologi", "Fairtrade"] and by_id["eco"]["oeko"] is True
+    assert "labels" not in by_id["std"]
+
+
 def test_offer_limit_caps_a_multi_buy():
     mix = p("x", "m", "Bananer", "2.75", "1 stk")
     mix.offer_text, mix.max_per_order = "Mix 10 for 25,00", 10

@@ -317,6 +317,7 @@ class BilkaStore(BilkaRecipesMixin, BilkaNutritionMixin):
                         f"storeData.{sid}",
                         "isInCurrentLeaflet",
                         "leafletTitle",  # the leaflet's name for the offer
+                        "attributes",  # the marks: "Økomærket DK", "Laktosefri"
                         "images",  # links to the product's pictures, the first is the pack
                     ]
                 ),
@@ -337,6 +338,7 @@ class BilkaStore(BilkaRecipesMixin, BilkaNutritionMixin):
         store = (hit.get("storeData") or {}).get(sid)
         if not store:
             return None
+        attrs = [a for a in hit.get("attributes") or [] if isinstance(a, dict)]  # the marks
         unit = (store.get("unitsOfMeasurePriceUnit") or "").rstrip(".").lower()
         now, normal = _kr(store.get("price")), _kr(hit.get("price"))
         before = normal if normal > now else None
@@ -371,6 +373,7 @@ class BilkaStore(BilkaRecipesMixin, BilkaNutritionMixin):
                 x for x in (hit.get("deepestCategoryPath"), hit.get("productType")) if x
             )
             or None,
+            labels=[str(a["attributeName"]) for a in attrs if a.get("attributeName")],
         )
 
     def _cart(self, data: dict) -> Cart:

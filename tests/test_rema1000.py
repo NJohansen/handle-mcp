@@ -372,3 +372,10 @@ def test_every_period_ended_never_shows_an_old_offer():
         "prices": [fixture("offers")["data"][0]["prices"][0]]
     }
     assert product(only_offer, late) is None
+
+
+def test_products_carry_remas_own_labels():
+    milk, biscuit, skimmed = (product(h, NOW) for h in fixture("search_milk")["data"][:3])
+    assert milk.labels == ["Dansk"]
+    assert biscuit.labels == ["REMA1000", "Rainforest Alliance"]
+    assert skimmed.labels == ["Økologi", "Nøglehul", "Dansk", "Bedre dyrevelfærd 3"]
