@@ -65,9 +65,11 @@ class FakeNemlig:
             return httpx.Response(
                 200, json={"access_token": f"bearer-{self.token_count}", "expires_in": 300}
             )
-        if path == "/webapi/login":
+        if path == "/webapi/login":  # the old login, since Dec 2026 (#243)
+            return httpx.Response(400, json={"ErrorCode": 4})
+        if path == "/api/webapi/login":
             body = json.loads(request.content)
-            if body["Password"] != "hemmeligt":
+            if body["password"] != "hemmeligt":
                 return httpx.Response(401)
             return httpx.Response(
                 200,
@@ -180,35 +182,35 @@ async def test_login_flow_then_authorized_calls(store, fake):
     assert fake.paths()[:5] == [
         "/webapi/Token",
         "/webapi/AntiForgery",
-        "/webapi/login",
+        "/api/webapi/login",
         "/webapi/Token",
         "/webapi/AntiForgery",
     ]
-    login = next(r for r in fake.requests if r.url.path == "/webapi/login")
-    assert json.loads(login.content)["Username"] == "kunde@example.com"
+    login = next(r for r in fake.requests if r.url.path == "/api/webapi/login")
+    assert json.loads(login.content)["username"] == "kunde@example.com"
     assert login.headers["X-XSRF-TOKEN"] == "xsrf-1"
     basket = fake.requests[-1]
     assert basket.headers["Authorization"] == "Bearer bearer-2"  # fresh token after login
 
 
 async def test_login_does_not_follow_cross_origin_redirect(store, fake):
-    fake.scripted["/webapi/login"] = [
+    fake.scripted["/api/webapi/login"] = [
         httpx.Response(307, headers={"Location": "https://attacker.invalid/collect"})
     ]
 
     with pytest.raises(StoreError, match="uventet redirect"):
         await store.get_cart()
 
-    logins = [r for r in fake.requests if r.url.path == "/webapi/login"]
+    logins = [r for r in fake.requests if r.url.path == "/api/webapi/login"]
     assert len(logins) == 1
-    assert json.loads(logins[0].content)["Password"] == "hemmeligt"
+    assert json.loads(logins[0].content)["password"] == "hemmeligt"
     assert all(r.url.host != "attacker.invalid" for r in fake.requests)
 
 
 async def test_a_client_that_follows_redirects_still_sends_nothing_on(fake, caplog):
     """The guard is on the request, not on how the client was made."""
     follows = httpx.AsyncClient(transport=httpx.MockTransport(fake.handle), follow_redirects=True)
-    fake.scripted["/webapi/login"] = [
+    fake.scripted["/api/webapi/login"] = [
         httpx.Response(307, headers={"Location": "https://attacker.invalid/collect?id=42"})
     ]
 
@@ -216,7 +218,7 @@ async def test_a_client_that_follows_redirects_still_sends_nothing_on(fake, capl
         await NemligStore(follows).get_cart()
 
     assert all(r.url.host != "attacker.invalid" for r in fake.requests)
-    assert "/webapi/login -> 307, redirect to attacker.invalid refused" in caplog.text
+    assert "/api/webapi/login -> 307, redirect to attacker.invalid refused" in caplog.text
     assert "id=42" not in caplog.text and "hemmeligt" not in caplog.text
 
 
@@ -235,7 +237,7 @@ def _saved_login(keychain):
 async def test_saved_session_logs_in_without_a_password(store, fake, saved):
     registry.keychain_set("nemlig", "kunde@example.com", {".ASPXAUTH": "auth-1"})
     assert (await store.get_cart()).lines
-    assert "/webapi/login" not in fake.paths()
+    assert "/api/webapi/login" not in fake.paths()
 
 
 async def test_dead_session_says_log_in_again(store, fake, saved):
@@ -243,7 +245,7 @@ async def test_dead_session_says_log_in_again(store, fake, saved):
     registry.keychain_set("nemlig", "kunde@example.com", {".ASPXAUTH": "old"})
     with pytest.raises(StoreError, match="udløbet. Kør i en terminal: handle-mcp login nemlig"):
         await store.get_cart()
-    assert "/webapi/login" not in fake.paths()
+    assert "/api/webapi/login" not in fake.paths()
 
 
 async def test_session_that_dies_mid_run_never_fills_an_anonymous_basket(store, fake, saved):
@@ -280,7 +282,7 @@ async def test_env_vars_are_never_saved(store, fake, memory_keychain):
 async def test_logs_in_only_once(store, fake):
     await store.get_cart()
     await store.get_cart()
-    assert fake.paths().count("/webapi/login") == 1
+    assert fake.paths().count("/api/webapi/login") == 1
 
 
 async def test_wrong_password_is_a_clear_error(store, fake, monkeypatch):
@@ -294,7 +296,7 @@ async def test_expired_token_is_renewed_once(store, fake):
     fake.scripted["/webapi/basket/GetBasket"] = [401]
     cart = await store.get_cart()
     assert cart.total == Decimal("182.45")
-    assert fake.paths().count("/webapi/login") == 1  # token renewal was enough
+    assert fake.paths().count("/api/webapi/login") == 1  # token renewal was enough
 
 
 async def test_retries_on_503_then_succeeds(store, fake):
@@ -724,7 +726,7 @@ async def test_offers_reads_every_offer_list(store, fake):
     assert "5058121" not in {p.id for p in offers}  # "Frugt og grønt" is a category, not a list
     pages = [r.url.params["path"] for r in fake.requests if r.url.path.endswith("/web/page")]
     assert sorted(pages) == ["/fordele/det-nye-nemlig", "/tilbud"]  # no sub-page: two calls
-    assert all(r.method == "GET" for r in fake.requests if r.url.path != "/webapi/login")
+    assert all(r.method == "GET" for r in fake.requests if r.url.path != "/api/webapi/login")
     steak = next(p for p in offers if p.id == "5067616")
     assert (steak.price, steak.before_price, steak.campaign, steak.unit) == (
         Decimal(100),
@@ -960,7 +962,7 @@ async def test_offers_work_without_a_login(store, fake, no_login):
     The gift search is skipped: nemlig's search gateway answers 500 to an anonymous token."""
     offers = await store.offers(10)
     assert {p.campaign for p in offers} >= {"Skarp pris", "Priskup"}
-    assert "/webapi/login" not in fake.paths()
+    assert "/api/webapi/login" not in fake.paths()
     assert "/webapi/basket/GetBasket" not in fake.paths()
     assert "/searchgateway/api/search" not in fake.paths()
     pages = [r for r in fake.requests if r.url.path == "/productbff/api/web/page"]

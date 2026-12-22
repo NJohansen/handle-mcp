@@ -14,7 +14,7 @@ Skrevet før de første live kald. Punkter markeret **⚠ live** er stadig ikke 
 
 | Spørgsmål | nemlig.com | BilkaToGo |
 |---|---|---|
-| Login | 3 kald: XSRF → Bearer → `/webapi/login` | 3 kald: Gigya login → Gigya JWT → `LoginJWT` |
+| Login | 3 kald: XSRF → Bearer → `/api/webapi/login` | 3 kald: Gigya login → Gigya JWT → `LoginJWT` |
 | Session holder | `.ASPXAUTH`-cookie: 1 år. Bearer-token: 5 min | Bilka-JWT: 24 t. Log ind igen med email/kode |
 | Læse ledige tider | `GET /webapi/v2/Delivery/GetDeliveryDays` med pris pr. tid | `GET shop/v3/AvailableDeliveryDates`. Ingen pris pr. tid: fast gebyr i kurven |
 | Valgt tid | `GET /webapi/Order/DeliverySpot` → `TimeSlot` | Kurvens `deliveryDate` → `intervalStart/End` |
@@ -28,7 +28,7 @@ Skrevet før de første live kald. Punkter markeret **⚠ live** er stadig ikke 
 ### Login og session
 1. `GET /webapi/AntiForgery` → `X-XSRF-TOKEN` + cookie.
 2. `GET /webapi/Token` → Bearer JWT, `expires_in: 300` (5 min).
-3. `POST /webapi/login` med XSRF + Bearer → cookie `.ASPXAUTH` (1 år).
+3. `POST /api/webapi/login` med XSRF + Bearer og felterne `username`, `password` (flyttet dec. 2026, #243: den gamle `/webapi/login` med `Username`/`Password` svarer 400) → cookie `.ASPXAUTH` (1 år).
 
 Konsekvens: gem kun cookies lokalt (`~/.config/handle-mcp/nemlig.json`, chmod 600). Hent ny Bearer ved 401. Log ind igen, kun hvis cookien er død.
 HTTP redirects følges ikke automatisk ved login eller API-kald. 3xx svarer med en kontrolleret fejl i stedet for at videresende credentials eller sessioner. Queue-it afvises som kø, aldrig omgået.

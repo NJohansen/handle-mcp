@@ -1,6 +1,6 @@
 """nemlig.com: the private web API the website uses. See docs/research.md.
 
-Login: XSRF token → short Bearer token (5 min) → POST /webapi/login, which sets the
+Login: XSRF token → short Bearer token (5 min) → POST /api/webapi/login, which sets the
 .ASPXAUTH cookie (1 year). The Bearer token is renewed on 401.
 Never add order, checkout or payment endpoints here (docs/adr/0001).
 """
@@ -96,7 +96,7 @@ def _discount_price(campaign: dict | None) -> Decimal | None:
 
 LOGIN_FLAGS = {"CheckForExistingProducts": True, "DoMerge": True}
 LOGIN_FLAGS |= {"AppInstalled": False, "SaveExistingBasket": False}
-AUTH_COOKIE = ".ASPXAUTH"  # set by /webapi/login, lives 1 year
+AUTH_COOKIE = ".ASPXAUTH"  # set by /api/webapi/login, lives 1 year
 
 
 def _until(campaign: dict | None) -> date | None:
@@ -265,8 +265,8 @@ class NemligStore(RecipesMixin, OffersMixin, DeliveryMixin, NutritionMixin):
             await self._renew_token()
             result = await self._send(
                 "POST",
-                f"{BASE}/webapi/login",
-                json={"Username": login["email"], "Password": login["password"]} | LOGIN_FLAGS,
+                f"{BASE}/api/webapi/login",  # moved Dec 2026 (#243)
+                json={"username": login["email"], "password": login["password"]} | LOGIN_FLAGS,
             )
         except _Unauthorized:
             raise StoreError("nemlig.com afviser login. Tjek email og kodeord.") from None
