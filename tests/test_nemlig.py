@@ -67,8 +67,10 @@ class FakeNemlig:
             )
         if path == "/webapi/login":
             body = json.loads(request.content)
-            if body["Password"] != "hemmeligt":
-                return httpx.Response(401)
+            if body["Password"] != "hemmeligt":  # seen live 2026-12-22
+                return httpx.Response(
+                    400, json={"Data": None, "ErrorCode": 4, "ComplexError": None}
+                )
             return httpx.Response(
                 200,
                 json={"RedirectUrl": "/", "TimeslotUtc": "x"},
@@ -286,6 +288,12 @@ async def test_logs_in_only_once(store, fake):
 async def test_wrong_password_is_a_clear_error(store, fake, monkeypatch):
     monkeypatch.setenv("HANDLE_NEMLIG_PASSWORD", "forkert")
     with pytest.raises(StoreError, match="Tjek email og kodeord"):
+        await store.get_cart()
+
+
+async def test_another_400_on_login_is_not_called_a_wrong_password(store, fake):
+    fake.scripted["/webapi/login"] = [httpx.Response(400, json={"ErrorCode": 40, "Data": None})]
+    with pytest.raises(StoreError, match=r"afviste kaldet \(400\)"):
         await store.get_cart()
 
 

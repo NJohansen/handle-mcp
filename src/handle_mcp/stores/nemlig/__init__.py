@@ -99,6 +99,11 @@ LOGIN_FLAGS |= {"AppInstalled": False, "SaveExistingBasket": False}
 AUTH_COOKIE = ".ASPXAUTH"  # set by /webapi/login, lives 1 year
 
 
+def _wrong_password(resp: httpx.Response) -> bool:
+    """nemlig answers a wrong email or password with 400 and ErrorCode 4, not 401 (#243)."""
+    return resp.url.path == "/webapi/login" and '"ErrorCode":4,' in resp.text.replace(" ", "")
+
+
 def _until(campaign: dict | None) -> date | None:
     """Last Danish day of the campaign. IntervalEnd is UTC, e.g. 22:59:59Z = 23:59:59 in DK."""
     end = _time((campaign or {}).get("IntervalEnd"))
@@ -193,7 +198,7 @@ class NemligStore(RecipesMixin, OffersMixin, DeliveryMixin, NutritionMixin):
         host = resp.url.host
         if host == "queue-it.net" or host.endswith(".queue-it.net"):
             raise StoreError("nemlig.com har kø lige nu (queue-it). Prøv igen om lidt.")
-        if resp.status_code == 401:
+        if resp.status_code == 401 or _wrong_password(resp):
             raise _Unauthorized
         if resp.status_code >= 400:  # the URL may hold ids: stderr only, path without query
             log.warning("nemlig.com %s %s -> %s", method, resp.url.path, resp.status_code)
