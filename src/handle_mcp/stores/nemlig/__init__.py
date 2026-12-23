@@ -385,7 +385,7 @@ class NemligStore(RecipesMixin, OffersMixin, DeliveryMixin, NutritionMixin):
             if pay is not None
             else _money(hit.get("UnitPriceCalc")),
             unit=_unit(hit.get("UnitPriceLabel")),
-            ean=None,  # not in nemlig's search answers (docs/research.md)
+            ean=None,  # not in nemlig's search answers: get_nutrition reads it (ADR 0025)
             on_offer=bool(offer),
             offer_text=offer,
             before_price=normal if cheaper else None,

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any
@@ -95,6 +96,14 @@ def _offer_text(period: dict, leaflet: bool) -> str:
     return text
 
 
+def _origin(info: Any) -> list[str] | None:
+    """'Oprindelsesland: Spanien' in the product's info text. 'Se varen' (on the pack) is not
+    known here. REMA's own `origin_country` is a code ("ES", "ØØ"): the text is what it shows."""
+    found = re.search(r"^Oprindelsesland:\s*(.+)$", str(info or ""), re.MULTILINE | re.IGNORECASE)
+    names = [n.strip() for n in re.split(r",| og ", found[1])] if found else []
+    return [n for n in names if n and n.lower() != "se varen"] or None
+
+
 def product(hit: dict, now: datetime | None = None, advertised: bool = False) -> Product | None:
     """One product from search/products. None when it has no price. `advertised` (the offer
     list): a leaflet product at a fixed price is an offer too."""
@@ -150,6 +159,7 @@ def product(hit: dict, now: datetime | None = None, advertised: bool = False) ->
             for lbl in hit.get("labels") or []
             if isinstance(lbl, dict) and lbl.get("name")
         ],
+        origin=_origin(hit.get("info")),
     )
 
 

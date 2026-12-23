@@ -53,6 +53,8 @@ class Product:
     use_by: date | None = None  # the pack's last date, when the store says it (ADR 0020)
     # The store's own marks, as the store writes them: "Økologi", "Nøglehulsmærket" (ADR 0023)
     labels: list[str] = field(default_factory=list)
+    # Country of origin as the store names it, ["Spanien"]; None: the store does not say (ADR 0025)
+    origin: list[str] | None = None
     image: str | None = None  # the store's link to its picture; in an answer only when asked
 
 
@@ -225,3 +227,5 @@ class ProductNutrition:
     name: str | None
     nutrition: Nutrition | None  # None: no declaration (fresh meat, fruit) or unknown product
     reason: str | None = None  # why nutrition is None, in Danish
+    origin: list[str] | None = None  # nemlig: its search does not say (ADR 0025)
+    ean: str | None = None  # nemlig: its search does not say

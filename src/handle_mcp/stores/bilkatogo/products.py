@@ -26,6 +26,7 @@ SEARCH_FIELDS = [
     "leafletTitle",  # the leaflet's name for the offer
     "attributes",  # the marks: "Økomærket DK", "Laktosefri"
     "images",  # links to the product's pictures, the first is the pack
+    "countryOfOrigin",  # ["Spanien"], or several for a mix; empty on most packed goods
 ]
 
 
@@ -81,4 +82,5 @@ def product(hit: dict, sid: str) -> Product | None:
         )
         or None,
         labels=[str(a["attributeName"]) for a in attrs if a.get("attributeName")],
+        origin=[str(c) for c in hit.get("countryOfOrigin") or [] if c] or None,
     )
