@@ -28,7 +28,7 @@ Skrevet før de første live kald. Punkter markeret **⚠ live** er stadig ikke 
 ### Login og session
 1. `GET /webapi/AntiForgery` → `X-XSRF-TOKEN` + cookie.
 2. `GET /webapi/Token` → Bearer JWT, `expires_in: 300` (5 min).
-3. `POST /webapi/login` med XSRF + Bearer → cookie `.ASPXAUTH` (1 år).
+3. `POST /webapi/login` med XSRF + Bearer → cookie `.ASPXAUTH` (1 år). Forkert email eller kodeord: 400 med `ErrorCode` 4, ikke 401 (live 2026-12-22). Siden er ved at flytte `/webapi/` til `/api/webapi/` (feltnavne med småt); begge virkede live 2026-12-23.
 
 Konsekvens: gem kun cookies lokalt (`~/.config/handle-mcp/nemlig.json`, chmod 600). Hent ny Bearer ved 401. Log ind igen, kun hvis cookien er død.
 HTTP redirects følges ikke automatisk ved login eller API-kald. 3xx svarer med en kontrolleret fejl i stedet for at videresende credentials eller sessioner. Queue-it afvises som kø, aldrig omgået.
