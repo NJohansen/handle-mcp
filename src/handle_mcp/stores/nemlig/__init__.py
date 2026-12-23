@@ -101,7 +101,12 @@ AUTH_COOKIE = ".ASPXAUTH"  # set by /webapi/login, lives 1 year
 
 def _wrong_password(resp: httpx.Response) -> bool:
     """nemlig answers a wrong email or password with 400 and ErrorCode 4, not 401 (#243)."""
-    return resp.url.path == "/webapi/login" and '"ErrorCode":4,' in resp.text.replace(" ", "")
+    if resp.status_code != 400 or not resp.url.path.endswith("/webapi/login"):
+        return False
+    try:
+        return resp.json().get("ErrorCode") == 4
+    except (ValueError, AttributeError):  # not JSON, or not an object
+        return False
 
 
 def _until(campaign: dict | None) -> date | None:

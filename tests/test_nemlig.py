@@ -12,7 +12,7 @@ from handle_mcp import app, compare, recipe_cart, server
 from handle_mcp import stores as registry
 from handle_mcp.privacy import jsonable
 from handle_mcp.stores import StoreError, _http
-from handle_mcp.stores.nemlig import NemligStore
+from handle_mcp.stores.nemlig import NemligStore, _wrong_password
 from handle_mcp.stores.nemlig import delivery as nemlig_delivery
 from handle_mcp.stores.nemlig import offers as nemlig_offers
 from handle_mcp.stores.nemlig.offers import category_offer, offer_product
@@ -295,6 +295,23 @@ async def test_another_400_on_login_is_not_called_a_wrong_password(store, fake):
     fake.scripted["/webapi/login"] = [httpx.Response(400, json={"ErrorCode": 40, "Data": None})]
     with pytest.raises(StoreError, match=r"afviste kaldet \(400\)"):
         await store.get_cart()
+
+
+@pytest.mark.parametrize(
+    ("path", "status", "body", "expected"),
+    [
+        ("/webapi/login", 400, '{"Data": null, "ErrorCode": 4}', True),
+        ("/api/webapi/login", 400, '{"ErrorCode":4,"Data":null}', True),  # nemlig's new path
+        ("/webapi/login", 400, '{"ErrorCode": 40}', False),
+        ("/webapi/login", 400, "<html>", False),
+        ("/webapi/login", 400, "[4]", False),
+        ("/webapi/login", 200, '{"ErrorCode": 4}', False),
+        ("/webapi/basket/AddToBasket", 400, '{"ErrorCode": 4}', False),
+    ],
+)
+def test_what_counts_as_a_wrong_password(path, status, body, expected):
+    request = httpx.Request("POST", f"https://www.nemlig.com{path}")
+    assert _wrong_password(httpx.Response(status, text=body, request=request)) is expected
 
 
 async def test_expired_token_is_renewed_once(store, fake):
