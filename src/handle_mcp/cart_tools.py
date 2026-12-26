@@ -194,5 +194,6 @@ async def get_order(
 ) -> dict:
     """Show one past order with every product bought: name, product id, count and price. Get the
     id from get_orders first. The product ids work in set_cart_quantities to buy the same again.
-    Needs a login. Only reads."""
+    Needs a login. REMA 1000: `total` is the order as placed, with fees and with products that
+    were sold out; the products are the ones the human got. Only reads."""
     return _out(await _call(store, "order", order_id))

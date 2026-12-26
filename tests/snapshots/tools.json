@@ -223,7 +223,7 @@
  },
  {
   "name": "get_order",
-  "description": "Show one past order with every product bought: name, product id, count and price. Get the\nid from get_orders first. The product ids work in set_cart_quantities to buy the same again.\nNeeds a login. Only reads.",
+  "description": "Show one past order with every product bought: name, product id, count and price. Get the\nid from get_orders first. The product ids work in set_cart_quantities to buy the same again.\nNeeds a login. REMA 1000: `total` is the order as placed, with fees and with products that\nwere sold out; the products are the ones the human got. Only reads.",
   "inputSchema": {
    "properties": {
     "store": {
