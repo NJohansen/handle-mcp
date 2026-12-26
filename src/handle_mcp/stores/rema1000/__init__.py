@@ -1,7 +1,7 @@
 """REMA 1000: the API behind shop.rema1000.dk. See docs/research.md and docs/adr/0007.
 
 Search, the weekly leaflet (Avisvare), recipes (recipes.py) and the store list are public:
-no login. Pickup times need one (auth.py, pickup.py). The webshop is pickup only (Køb & Hent).
+no login. Pickup times and past orders need one (auth.py, pickup.py, orders.py). The webshop is pickup only (Køb & Hent).
 REMA's own cart, store choice, pickup time and payment are never touched here (docs/adr/0001,
 docs/adr/0007). The cart is the shopping list "handle-mcp" (shopping_list.py).
 """
@@ -17,11 +17,12 @@ from typing import Any
 
 import httpx
 
-from handle_mcp.models import Order, Product, picture
+from handle_mcp.models import Product, picture
 from handle_mcp.stores import StoreError
 from handle_mcp.stores._http import request
 from handle_mcp.stores.rema1000.auth import API, HEADERS, NAME, SHOP, RemaAuthMixin
 from handle_mcp.stores.rema1000.nutrition import RemaNutritionMixin
+from handle_mcp.stores.rema1000.orders import RemaOrdersMixin
 from handle_mcp.stores.rema1000.pickup import NOTE, RemaPickupMixin
 from handle_mcp.stores.rema1000.recipes import RemaRecipesMixin
 from handle_mcp.stores.rema1000.shopping_list import RemaListMixin
@@ -168,7 +169,12 @@ def _campaigns_first(products: list[Product]) -> list[Product]:
 
 
 class Rema1000Store(
-    RemaAuthMixin, RemaPickupMixin, RemaListMixin, RemaNutritionMixin, RemaRecipesMixin
+    RemaAuthMixin,
+    RemaPickupMixin,
+    RemaListMixin,
+    RemaNutritionMixin,
+    RemaOrdersMixin,
+    RemaRecipesMixin,
 ):
     name = "rema1000"
     _product = staticmethod(product)  # for recipes.py: the same price rules as a search
@@ -254,9 +260,3 @@ class Rema1000Store(
         found = [f for f in found if not isinstance(f, BaseException)]
         unique = {p.id: p for products in found for p in products}
         return _campaigns_first(list(unique.values()))[offset : offset + limit]
-
-    async def orders(self, limit: int = 10) -> list[Order]:
-        raise NotImplementedError
-
-    async def order(self, order_id: str) -> Order:
-        raise NotImplementedError

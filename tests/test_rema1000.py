@@ -277,11 +277,6 @@ async def test_pickup_only_terms(store):
     assert info.note == NOTE and "pakkegebyr" in NOTE
 
 
-async def test_not_yet(store):
-    with pytest.raises(NotImplementedError):
-        await store.orders()
-
-
 async def test_compare_says_pickup_and_missing_fee(fake):
     fake.answers["hakket oksekød"] = httpx.Response(200, json=fixture("search_oksekod"))
     store = Rema1000Store(httpx.AsyncClient(transport=httpx.MockTransport(fake.handle)))
