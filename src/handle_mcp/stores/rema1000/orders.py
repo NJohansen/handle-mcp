@@ -1,7 +1,8 @@
 """REMA 1000's past orders: the Køb & Hent orders on shop.rema1000.dk/konto/ordrer.
 
 Read only, with the calls that page makes. The page also asks for the order's payment: this
-never does. What was bought at the till in a store is not in the list. See docs/research.md.
+never does. What was bought at the till in a store is not in the list. `total_price` is the order
+as placed: a product that was sold out is still in it. See docs/research.md.
 """
 
 from __future__ import annotations
@@ -90,20 +91,21 @@ class RemaOrdersMixin:
             id=str(o.get("id", "")),
             status=STATUS.get(code, code or "ukendt"),
             total=_num(o.get("total_price")),
+            placed_at=_when(o.get("placed_at")),
             delivery_start=_when(pickup.get("from_time")),
             delivery_end=_when(pickup.get("to_time")),
             lines=lines or [],
         )
 
     async def orders(self, limit: int = 10) -> list[Order]:
-        """REMA lists open and finished orders apart, so both are read. Latest pickup first."""
+        """REMA lists open and finished orders apart, so both are read. Newest first."""
         path = await self._orders_path()
         found: list[Order] = []
         for done in ("false", "true"):
             rows = await self._rows(path, "dine ordrer", {"filter[completed]": done}, limit)
             found += [self._order(r) for r in rows]
         first = datetime.min.replace(tzinfo=UTC)
-        return sorted(found, key=lambda o: o.delivery_start or first, reverse=True)[:limit]
+        return sorted(found, key=lambda o: o.placed_at or first, reverse=True)[:limit]
 
     async def order(self, order_id: str) -> Order:
         if not re.fullmatch(r"[1-9][0-9]{0,19}", order_id):  # it goes into the URL path
