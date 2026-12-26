@@ -223,7 +223,7 @@
  },
  {
   "name": "get_order",
-  "description": "Show one past order with every product bought: name, product id, count and price. Get the\nid from get_orders first. The product ids work in set_cart_quantities to buy the same again.\nnemlig and BilkaToGo; needs a login. Only reads.",
+  "description": "Show one past order with every product bought: name, product id, count and price. Get the\nid from get_orders first. The product ids work in set_cart_quantities to buy the same again.\nNeeds a login. Only reads.",
   "inputSchema": {
    "properties": {
     "store": {
@@ -252,7 +252,7 @@
  },
  {
   "name": "get_orders",
-  "description": "List the human's past orders in one store, newest first: id, status, date and total. Use it for\n\"what do we usually buy\"; then get_order with an id for the products. nemlig and BilkaToGo;\nneeds a login. Only reads.",
+  "description": "List the human's past orders in one store, newest first: id, status, date and total. Use it for\n\"what do we usually buy\"; then get_order with an id for the products. Needs a login.\nREMA 1000: Køb & Hent orders, not what was bought at the till. Only reads.",
   "inputSchema": {
    "properties": {
     "store": {
