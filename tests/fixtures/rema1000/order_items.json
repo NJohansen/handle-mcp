@@ -1,0 +1,88 @@
+{
+  "data": [
+    {
+      "type": "product",
+      "product": {
+        "id": 83577,
+        "name": "PEANUTBUTTER",
+        "underline": "350 GR. / ØKOLOGISK, CRUNCHY"
+      },
+      "amount": 1,
+      "unit_price": 24.95,
+      "total_price": 24.95,
+      "replacement_unit_price": null,
+      "replacement_total_price": null,
+      "deposit": 0,
+      "sold_out": false
+    },
+    {
+      "type": "product",
+      "product": {
+        "id": 306958,
+        "name": "RØDLØG",
+        "underline": "500 GR. / DANMARK KL. 1"
+      },
+      "amount": 1,
+      "unit_price": 5,
+      "total_price": 5,
+      "replacement_unit_price": null,
+      "replacement_total_price": null,
+      "deposit": 0,
+      "sold_out": false
+    },
+    {
+      "type": "product",
+      "product": {
+        "id": 100534,
+        "name": "ASPARGESSNITTER",
+        "underline": "240 GR. / PARADISO FINE"
+      },
+      "amount": 2,
+      "unit_price": 12,
+      "total_price": 24,
+      "replacement_unit_price": null,
+      "replacement_total_price": null,
+      "deposit": 0,
+      "sold_out": true
+    },
+    {
+      "type": "product",
+      "product": {
+        "id": 306648,
+        "name": "ØKO. RØDBEDER",
+        "underline": "0.1 KG. / \" VEJ SELV \" DANMARK KL.1"
+      },
+      "amount": 2,
+      "unit_price": 1.5,
+      "total_price": 3,
+      "replacement_unit_price": null,
+      "replacement_total_price": null,
+      "deposit": 0,
+      "sold_out": true
+    },
+    {
+      "type": "fee",
+      "name": "Emballagegebyr",
+      "underline": null,
+      "amount": null,
+      "total_price": 1,
+      "replacement_total_price": null,
+      "sold_out": false
+    },
+    {
+      "type": "fee",
+      "name": "Pakkegebyr til butikken",
+      "underline": null,
+      "amount": null,
+      "total_price": 49,
+      "replacement_total_price": null,
+      "sold_out": false
+    }
+  ],
+  "meta": {
+    "pagination": {
+      "current_page": 1,
+      "last_page": 1
+    }
+  }
+}

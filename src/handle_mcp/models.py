@@ -196,7 +196,7 @@ class Order:
     store: str
     id: str
     status: str
-    total: Decimal
+    total: Decimal | None  # fees included; None when the store does not say
     placed_at: datetime | None = None
     delivery_start: datetime | None = None
     delivery_end: datetime | None = None

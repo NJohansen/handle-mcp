@@ -75,7 +75,7 @@ Other stores, Claude Desktop, headless machines and AI agents (`--from-env`): [s
 | `add_recipe_to_cart` | **yes** | ✓ | ✓ | ✓ | Puts a recipe's products in the cart, after your yes. Nothing else |
 | `get_delivery_info` | no | ✓ | ✓ | ✓ | Chosen time, fees |
 | `list_delivery_slots` | no | ✓ | ✓ | ✓ | Free times, cheapest first (REMA 1000: Køb & Hent times) |
-| `get_orders` / `get_order` | no | ✓ | ✓ |  | What you usually buy |
+| `get_orders` / `get_order` | no | ✓ | ✓ | ✓ | What you usually buy (REMA 1000: Køb & Hent orders) |
 
 Full arguments and fields: [docs/tools.md](docs/tools.md).
 

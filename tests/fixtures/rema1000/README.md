@@ -85,3 +85,10 @@ Trimmed: a recipe keeps `id`, `type`, `created_at`, title, slug, the image's `ur
   `is_basic_ingredient` is the `price` REMA shows for the recipe (lasagne: 87).
 - `totalTime` was 0 in all 23 recipes read. 20 of 289 ingredients had no `active_product`,
   15 had no `digitalProduct`.
+
+`orders.json` and `order_items.json`: `v3/users/{id}/orders?filter[completed]=true` and
+`v3/users/{id}/orders/{order}/items`, read 2026-12-26 with a login, GET only. Trimmed to the
+fields handle-mcp reads and the ones that must never get out. Products, prices, fees and `sold_out`
+are real, 6 of the 37 lines are kept. Order ids, dates and the store are made up, and the first
+order's `total_price` is the sum of the kept lines. As in the real order, the sold-out lines are
+in that sum.

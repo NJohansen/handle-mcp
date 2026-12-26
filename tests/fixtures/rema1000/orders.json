@@ -1,0 +1,68 @@
+{
+  "data": [
+    {
+      "id": 1002,
+      "status": "completed",
+      "placed_at": "2026-12-01T19:15:00Z",
+      "total_price": 106.95,
+      "fulfillment": {
+        "pickup": {
+          "store": {
+            "id": 1,
+            "internal_id": 1,
+            "name": "Testby",
+            "address": "Testvej 1",
+            "postal_code": "0000",
+            "city": "Testby",
+            "phone": "11111111",
+            "merchant": {
+              "name": "Test Testesen"
+            },
+            "location": {
+              "latitude": 0.0,
+              "longitude": 0.0
+            }
+          },
+          "date": "2026-12-02T00:00:00Z",
+          "from_time": "2026-12-02T15:00:00Z",
+          "to_time": "2026-12-02T17:00:00Z"
+        }
+      }
+    },
+    {
+      "id": 1001,
+      "status": "completed",
+      "placed_at": "2026-11-20T19:15:00Z",
+      "total_price": 61.0,
+      "fulfillment": {
+        "pickup": {
+          "store": {
+            "id": 1,
+            "internal_id": 1,
+            "name": "Testby",
+            "address": "Testvej 1",
+            "postal_code": "0000",
+            "city": "Testby",
+            "phone": "11111111",
+            "merchant": {
+              "name": "Test Testesen"
+            },
+            "location": {
+              "latitude": 0.0,
+              "longitude": 0.0
+            }
+          },
+          "date": "2026-11-21T00:00:00Z",
+          "from_time": "2026-11-21T15:00:00Z",
+          "to_time": "2026-11-21T17:00:00Z"
+        }
+      }
+    }
+  ],
+  "meta": {
+    "pagination": {
+      "current_page": 1,
+      "last_page": 1
+    }
+  }
+}
