@@ -14,6 +14,10 @@ dependencies = [
     "prompt-toolkit>=3",
 ]
 
+[project.optional-dependencies]
+# Only `handle-mcp login rema1000 --app` needs a browser; the server never does.
+app-login = ["playwright>=1.40"]
+
 [project.urls]
 Homepage = "https://handlemcp.dk"
 Source = "https://github.com/NJohansen/handle-mcp"

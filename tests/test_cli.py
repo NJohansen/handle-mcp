@@ -353,7 +353,9 @@ def test_the_login_says_it_is_working_before_it_calls_the_store(
     """A slow store must not look like a hang: the line comes before the first call."""
     order: list[str] = []
     monkeypatch.setattr(cli.tui, "working", order.append)
-    monkeypatch.setattr(cli, "_check", lambda *_, **__: order.append("the store") or SAVED)
+    monkeypatch.setattr(
+        cli.login_check, "check", lambda *_, **__: order.append("the store") or SAVED
+    )
     assert cli.run(["login", "fake"]) == 0
     assert order == ["Logger ind hos fake…", "the store"]
     monkeypatch.setattr(cli.tui, "fancy", lambda: False)  # plain text says the same
@@ -495,3 +497,49 @@ def test_the_store_list_shows_names_a_human_reads_and_logs_in_to_the_store(fancy
     monkeypatch.setattr(cli, "_login", lambda store, fancy: shown.append(store) or cli.LEFT)
     assert cli.run(["login"]) == 1
     assert shown == ["nemlig.com", "BilkaToGo", "REMA 1000", "rema1000"]
+
+
+APP_SESSION = {"access_token": "a", "refresh_token": "r", "auth_method": "app"}
+
+
+def test_app_login_asks_no_password_and_saves_the_app_session(monkeypatch, memory_keychain, capsys):
+    monkeypatch.setattr(registry, "STORES", {"rema1000": FakeStore})
+    monkeypatch.setattr("sys.stdin", io.StringIO("a@example.com\n"))
+    monkeypatch.setattr(cli.getpass, "getpass", lambda _p: pytest.fail("asked for a password"))
+    monkeypatch.setattr(cli.login_check, "check_app", lambda store: APP_SESSION)
+    assert cli.run(["login", "rema1000", "--app"]) == 0
+    assert registry.keychain_get("rema1000") == {"email": "a@example.com", "session": APP_SESSION}
+    err = capsys.readouterr().err
+    assert "REMA 1000s egen side" in err and "Logget ind på rema1000" in err
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["login", "nemlig", "--app"],
+        ["logout", "rema1000", "--app"],
+        ["login", "rema1000", "--app", "--from-env"],
+        ["login", "--app"],
+    ],
+)
+def test_app_flag_is_only_for_rema_login(args, monkeypatch, capsys):
+    monkeypatch.setattr(registry, "STORES", {"nemlig": FakeStore, "rema1000": FakeStore})
+    assert cli.run(args) == 2
+    assert "handle-mcp login rema1000 --app" in capsys.readouterr().err
+
+
+def test_app_login_without_keychain_saves_the_config_file(monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr(registry, "STORES", {"rema1000": FakeStore})
+    monkeypatch.setattr(registry, "CONFIG_DIR", tmp_path / "handle-mcp")
+    monkeypatch.setattr("sys.stdin", io.StringIO("a@example.com\n"))
+    monkeypatch.setattr(cli.login_check, "check_app", lambda store: APP_SESSION)
+
+    def no_keychain(*_args):
+        raise RuntimeError("no backend")
+
+    monkeypatch.setattr(registry, "keychain_set", no_keychain)
+    assert cli.run(["login", "rema1000", "--app"]) == 0
+    path = tmp_path / "handle-mcp" / "rema1000.json"
+    assert json.loads(path.read_text(encoding="utf-8"))["session"] == APP_SESSION
+    assert _mode_is(path, 0o600)
+    assert str(path) in capsys.readouterr().err

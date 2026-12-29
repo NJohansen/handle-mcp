@@ -183,6 +183,13 @@ Kilde: [McAndersDK/handle-mcp-go](https://github.com/McAndersDK/handle-mcp-go) (
 - **nemlig:** leveringsgebyret afhænger af den valgte tid (19-51 kr). Aflæst i tidsvælgeren på hjemmesiden, ikke fra et API-felt. Tiderne kan ses uden login.
 - **Privacy:** hele `deliveryAddress`-blokken fjernes af `privacy.scrub()`, så `dawa_uid` og `recipient_name` når aldrig modellen.
 
+## REMA 1000 app-login (2026-12-29, live)
+
+- Webshop-login kan stoppes af AWS WAF (202, ingen cookies), og en kopieret browser-session dør inden for en time: `/api/auth/refresh` svarer 500 uden hele cookie-sessionen.
+- Appen logger ind med OAuth2 authorization code + PKCE: `GET api.digital.rema1000.dk/api/oauth2/authorize` med `client_id=rema1000-app`, `redirect_uri=dk.rema1000.vigo://logincallback`, `response_type=code`, `code_challenge` (S256), tom `scope` og `state`. Login sker på `login.rema1000.dk` og ender med redirect til redirect_uri med `code` og `state`.
+- `POST oauth2/token` (grant_type authorization_code, code, code_verifier) og `POST oauth2/token/refresh` (grant_type refresh_token) svarer med et `tokens`-objekt. Access token lever ca. en time; refresh token roterer ved hver fornyelse. Hvor længe refresh token lever i alt er ukendt.
+- App-sessionen ser de samme indkøbslister som webshoppen. Verificeret live 2026-12-29: liste læst, tvungen fornyelse roterede refresh token, liste læst igen. Flowet er dokumenteret af mgjuhler/rema1000-dk (MIT), se CREDITS.md og ADR 0026.
+
 ## Åbne spørgsmål
 
 Hvis du finder svaret i DevTools → Network (Fetch/XHR): kopier kun URL og svar-felter, aldrig cookies, og læg et redigeret svar i `tests/fixtures/`.

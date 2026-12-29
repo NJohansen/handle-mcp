@@ -4,6 +4,11 @@
 never the password (docs/adr/0003). The access token is a JWT of about an hour; it is renewed
 with the cookies through the site's own refresh call. A queue, a bot check or an unknown host
 stops the login: never worked around.
+
+`handle-mcp login rema1000 --app` instead logs in on REMA's page in a browser window
+(app_login.py, docs/adr/0026): only access and refresh tokens are kept, no cookies, and
+renewal rotates the refresh token. The saved session says which of the two it is
+(`auth_method`), so renewal never mixes them.
 """
 
 from __future__ import annotations
@@ -36,6 +41,7 @@ CALLBACK = "/api/auth/callback/rema"  # where the login ends on the site: it set
 # The site's session. The refresh answers 500 without api_session and the load balancer's
 # AWSALB pair, which route it to the backend that holds the session.
 KEPT = ("access_token", "refresh_token", "api_session", "AWSALB", "AWSALBCORS")
+KEPT_APP = ("access_token", "refresh_token")  # an app session carries no cookies
 NAME = "REMA 1000"
 HEADERS = {
     "User-Agent": USER_AGENT,  # the two calls here that do not go through request()
@@ -97,6 +103,7 @@ class RemaAuthMixin:
     _user: int | None
     _stores: str
     _failed: str | None  # the refresh token whose renewal last got a 5xx
+    _auth_method: str  # "web" (cookies) or "app" (tokens only, app_login.py)
     _auth_lock: asyncio.Lock
 
     def _now(self) -> datetime:
@@ -104,7 +111,11 @@ class RemaAuthMixin:
 
     def _set(self, cookies: dict[str, str], saved_exp: int | None = None) -> None:
         """Keep the cookies; read the token, its end and the user id from access_token."""
-        self._cookies = {k: cookies[k] for k in KEPT if cookies.get(k)}
+        if cookies.get("auth_method") in ("web", "app"):
+            self._auth_method = cookies["auth_method"]
+        kept = KEPT_APP if self._auth_method == "app" else KEPT
+        self._cookies = {k: cookies[k] for k in kept if cookies.get(k)}
+        saved_exp = saved_exp or number(cookies.get("access_exp"))
         token = unquote(self._cookies.get("access_token", ""))
         self._token = token or None
         found = claims(token)
@@ -126,10 +137,19 @@ class RemaAuthMixin:
         if not self._cookies:
             return None
         out = dict(self._cookies)
+        if self._auth_method == "app":
+            out["auth_method"] = "app"
         out["access_exp"] = str(int(self._until.timestamp()))
         if self._stores:
             out["store_ids"] = self._stores
         return out
+
+    def _expired(self) -> StoreError:
+        if self._auth_method == "app":
+            return StoreError(
+                "Login til rema1000 er udløbet. Kør i en terminal: handle-mcp login rema1000 --app"
+            )
+        return expired(self.name)
 
     async def check_login(self) -> None:
         """For `handle-mcp login`: log in, or fail with a clear message."""
@@ -146,7 +166,9 @@ class RemaAuthMixin:
             if not self._cookies and "session" in login:  # saved by `handle-mcp login`
                 saved = login["session"]
                 if not (saved.get("access_token") or saved.get("refresh_token")):
-                    raise expired(self.name)
+                    if saved.get("auth_method") == "app":
+                        self._auth_method = "app"
+                    raise self._expired()
                 self._stores = saved.get("store_ids", "") or self._stores
                 self._set(saved, number(saved.get("access_exp")))
                 if self._token and self._fresh() and not force:
@@ -166,16 +188,25 @@ class RemaAuthMixin:
                 return self._token or ""
             if "password" in login:  # env vars: start over
                 return await self._login(login["email"], login["password"])
-            raise expired(self.name)
+            raise self._expired()
 
     def _newer(self, saved: Any) -> bool:
-        """True when the saved session holds another refresh token than the one in memory."""
+        """True when the saved session holds another refresh token than the one in memory,
+        or is the other kind of session (app tokens instead of web cookies, or back)."""
         if not isinstance(saved, dict):
             return False
         token = saved.get("refresh_token")
-        return bool(token) and token != self._cookies.get("refresh_token")
+        if not token:
+            return False
+        method = saved.get("auth_method") or "web"
+        return token != self._cookies.get("refresh_token") or method != self._auth_method
 
     async def _renew(self) -> bool:
+        if self._auth_method == "app":
+            return await self._renew_app()  # type: ignore[attr-defined]
+        return await self._renew_web()
+
+    async def _renew_web(self) -> bool:
         """POST /api/auth/refresh with the cookies, as the webshop does. False when REMA
         refuses. Never retried: a retry could burn a refresh token that was just rotated.
         REMA answers 500, not 401, for a session that is over. So the first 5xx says try
@@ -267,6 +298,7 @@ class RemaAuthMixin:
         self._auth.cookies.clear()
         if not cookies.get("access_token"):
             raise StoreError("REMA 1000 login gav ingen adgangsnøgle. API'et kan have ændret sig.")
+        self._auth_method = "web"
         self._set(cookies)
         log.info("logged in to REMA 1000")
         save_session(self.name, email, self.session() or {})  # replaces an old saved password
@@ -342,7 +374,7 @@ class RemaAuthMixin:
             if status == 401 and attempt == 0:
                 continue
             if status == 401:
-                raise expired(self.name)
+                raise self._expired()
             if status == 403 or 300 <= status < 400:
                 log.warning("rema1000 %s %s: %s", method, IDS.sub("{id}", path), status)
                 raise queue()

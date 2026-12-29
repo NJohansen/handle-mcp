@@ -18,6 +18,15 @@ uvx handle-mcp@latest login rema1000
 
 `login rema1000` then asks for your REMA 1000 stores: search by postcode, city or name, and pick one or more in the order you prefer. The choice is saved on your machine with the session; nothing is set at REMA. A store without Køb & Hent is fine: the first one with Køb & Hent gives the pickup times. With `--from-env`, set `HANDLE_REMA1000_STORE_ID` (store ids, comma-separated) for the server instead. REMA's access token lasts about an hour; the server renews it by itself with the saved session.
 
+If REMA 1000's bot check stops the webshop login, log in the way REMA's app does instead: on REMA's own page, in a browser window. handle-mcp never sees the password. It needs the optional `app-login` extra (Playwright) once:
+
+```sh
+uvx --from 'handle-mcp[app-login]@latest' playwright install chromium
+uvx --from 'handle-mcp[app-login]@latest' handle-mcp login rema1000 --app
+```
+
+From a clone: `uv sync --extra app-login`, then `uv run handle-mcp login rema1000 --app`. The session is saved like the web one (keychain, or the config file below when there is no keychain) and renewed by itself; the MCP server needs no browser afterwards ([ADR 0026](adr/0026-rema-app-login.md)).
+
 `handle-mcp logout <store>` removes it again. From a clone, use `uv run handle-mcp login nemlig`.
 
 Other ways, checked in this order:

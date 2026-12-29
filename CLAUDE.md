@@ -19,7 +19,9 @@ src/handle_mcp/
   app.py           the MCPServer, limits, store selection, error handling, `_out()`
   read_tools.py    the tools that read products, recipes, offers and nutrition; compare_basket
   cart_tools.py    the cart, delivery and order tools. Both register on app.mcp; nothing imports server.py
-  cli.py           `handle-mcp` entry: stdio server or `login [<store>]` (logins into the OS keychain)
+  cli.py           `handle-mcp` entry: stdio server or `login [<store>]` (logins into the OS keychain;
+                   `login rema1000 --app` logs in on REMA's page in a browser, ADR 0026)
+  login_check.py   checking a login for cli.py: a real login, then the store choice
   compare.py       compare_basket: best product per item, one store's quote
   verdict.py       compare_basket: the cheapest store; a fee a store does not tell is never "included"
   candidates.py    the products per item the caller picks from, with flags
@@ -41,7 +43,7 @@ src/handle_mcp/
   stores/<store>/__init__.py  one folder per store; its class: login, calls and parsing
   stores/<store>/<topic>.py   the store's mixins: nemlig/{offers,recipes,delivery,nutrition},
                               bilkatogo/{products,recipes,nutrition,algolia (the shared Algolia keys)},
-                              rema1000/{auth,pickup,shopping_list,nutrition,recipes}
+                              rema1000/{auth,app_login,pickup,shopping_list,nutrition,recipes}
 tests/             no network, no logins
 tests/snapshots/tools.json  every tool as the model sees it (name, description, args)
 docs/adr/          one short file per hard decision

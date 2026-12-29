@@ -20,6 +20,7 @@ import httpx
 from handle_mcp.models import Order, Product, picture
 from handle_mcp.stores import StoreError
 from handle_mcp.stores._http import request
+from handle_mcp.stores.rema1000.app_login import RemaAppLoginMixin
 from handle_mcp.stores.rema1000.auth import API, HEADERS, NAME, SHOP, RemaAuthMixin
 from handle_mcp.stores.rema1000.nutrition import RemaNutritionMixin
 from handle_mcp.stores.rema1000.pickup import NOTE, RemaPickupMixin
@@ -168,7 +169,12 @@ def _campaigns_first(products: list[Product]) -> list[Product]:
 
 
 class Rema1000Store(
-    RemaAuthMixin, RemaPickupMixin, RemaListMixin, RemaNutritionMixin, RemaRecipesMixin
+    RemaAuthMixin,
+    RemaAppLoginMixin,
+    RemaPickupMixin,
+    RemaListMixin,
+    RemaNutritionMixin,
+    RemaRecipesMixin,
 ):
     name = "rema1000"
     _product = staticmethod(product)  # for recipes.py: the same price rules as a search
@@ -187,6 +193,7 @@ class Rema1000Store(
         self._stores = ""  # the chosen store ids, comma-separated (pickup.py)
         self._gate = None
         self._failed: str | None = None  # the refresh token whose renewal got a 5xx (auth.py)
+        self._auth_method = "web"  # or "app" after `login rema1000 --app` (app_login.py)
         self._auth_lock = asyncio.Lock()
         self._write_lock = asyncio.Lock()  # one list write at a time (shopping_list.py)
 
