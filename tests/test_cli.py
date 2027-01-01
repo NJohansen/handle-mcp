@@ -494,4 +494,9 @@ def test_the_store_list_shows_names_a_human_reads_and_logs_in_to_the_store(fancy
     )
     monkeypatch.setattr(cli, "_login", lambda store, fancy: shown.append(store) or cli.LEFT)
     assert cli.run(["login"]) == 1
-    assert shown == ["nemlig.com", "BilkaToGo", "REMA 1000", "rema1000"]
+    assert shown == ["nemlig.com", "BilkaToGo", "REMA 1000", "Netto", "rema1000"]
+
+
+def test_login_netto_from_env_is_refused(capsys):
+    assert cli.run(["login", "netto", "--from-env"]) == 2
+    assert "--app" in capsys.readouterr().err

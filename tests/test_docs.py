@@ -8,7 +8,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).parent.parent
-STORES = ["nemlig", "BilkaToGo", "REMA 1000"]
+STORES = ["nemlig", "BilkaToGo", "REMA 1000", "Netto"]
 
 
 def _rows(path: str) -> list[list[str]]:

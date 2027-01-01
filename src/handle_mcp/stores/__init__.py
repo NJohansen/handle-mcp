@@ -183,7 +183,7 @@ def _leave_out(store: str) -> str:
     return f" Bruger du ikke {store}? Sæt HANDLE_STORES til dine butikker, fx {others}."
 
 
-def load_login(store: str) -> dict:
+def load_login(store: str, env: bool = True) -> dict:
     """A store's login: {"email", "session"} or {"email", "password"}. First found wins:
 
     1. Env vars HANDLE_<STORE>_EMAIL and HANDLE_<STORE>_PASSWORD.
@@ -191,13 +191,18 @@ def load_login(store: str) -> dict:
        saved with `handle-mcp login <store>`. Recommended: encrypted at rest.
     3. ~/.config/handle-mcp/<store>.json, readable by its owner only (chmod 600).
     """
-    if login := _env(store):
+    if env and (login := _env(store)):
         return login
     if saved := keychain_get(store):
         return saved
 
     path = CONFIG_DIR / f"{store}.json"
     if not path.exists():
+        if store == "netto":  # no password login: --from-env can never work
+            raise StoreError(
+                "Intet login til netto. Kør i en terminal: handle-mcp login netto --app"
+                + _leave_out(store)
+            )
         raise StoreError(
             f"Intet login til {store}. Kør i en terminal: handle-mcp login {store}. "
             f"Uden terminal: sæt HANDLE_{store.upper()}_EMAIL og _PASSWORD, "
@@ -211,14 +216,15 @@ def load_login(store: str) -> dict:
     except ValueError:
         login = None
     if login is None:
-        raise StoreError(f"{path} er ugyldig. Kør: handle-mcp login {store} --from-env")
+        again = "login netto --app" if store == "netto" else f"login {store} --from-env"
+        raise StoreError(f"{path} er ugyldig. Kør: handle-mcp {again}")
     return login
 
 
-def save_session(store: str, email: str, session: dict[str, str]) -> None:
+def save_session(store: str, email: str, session: dict[str, str], env: bool = True) -> None:
     """After a login with a password: replace a saved password with the session, where
     load_login found it. Env vars are the human's own: nothing is written then."""
-    if _env(store):
+    if env and _env(store):
         return
     try:
         if keychain_get(store) is not None:
@@ -235,15 +241,18 @@ def expired(store: str) -> StoreError:
 
 from handle_mcp.stores.bilkatogo import BilkaStore
 from handle_mcp.stores.nemlig import NemligStore
+from handle_mcp.stores.netto import NettoStore
 from handle_mcp.stores.rema1000 import Rema1000Store
 
 STORES: dict[str, type[Store]] = {
     "nemlig": NemligStore,
     "bilkatogo": BilkaStore,
     "rema1000": Rema1000Store,
+    "netto": NettoStore,
 }
 LABELS = {
     "nemlig": "nemlig.com",
     "bilkatogo": "BilkaToGo",
     "rema1000": "REMA 1000",
+    "netto": "Netto",
 }  # as a human reads them

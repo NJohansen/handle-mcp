@@ -38,7 +38,7 @@ TIMEOUT = 2.0  # seconds
 QUIET = 1800.0  # seconds without a cart change before the cart counts as filled
 ROUND_TO = Decimal(50)  # kroner
 STORE_NAMES = {"bilkatogo": "bilka"}
-FILLED = {"rema1000": "list_filled"}  # REMA's cart is a shopping list: never mixed with carts
+FILLED = {"rema1000": "list_filled", "netto": "list_filled"}  # lists, never mixed with carts
 OFF = {"0", "false", "no", "off"}
 ON = {"1", "true", "yes", "on"}
 

@@ -35,7 +35,6 @@ FORBIDDEN = [
     r"vendor-baskets",  # REMA 1000: imports a basket into the cart
     r"checkoutCallback",  # REMA 1000: checkout
     r"\"primary\":\s*True",  # REMA 1000: the human's own list stays primary (docs/adr/0007)
-    r"\"DELETE\",",  # no HTTP DELETE anywhere; a REMA list line goes with "delete": true
     r"with=users|\"with\":\s*\"[^\"]*users",  # REMA 1000: a list read with names and emails
 ]
 
@@ -52,6 +51,17 @@ def test_forbidden_endpoint_not_in_code(pattern):
         if re.search(pattern, p.read_text(encoding="utf-8"), re.IGNORECASE)
     ]
     assert not hits, f"{pattern} found in {hits}"
+
+
+def test_delete_only_removes_a_netto_list_line():
+    """HTTP DELETE exists in one place: removing a line from the Netto+ list in
+    Firestore (ADR 0027). A REMA list line goes with "delete": true instead."""
+    hits = [
+        str(p.relative_to(SRC))
+        for p in _source_files()
+        if re.search(r'"DELETE",', p.read_text(encoding="utf-8"))
+    ]
+    assert hits == ["handle_mcp/stores/netto/shopping_list.py"]
 
 
 def test_nothing_prints_to_stdout():

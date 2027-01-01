@@ -13,7 +13,7 @@
 <br>
 <picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/platforms-macOS_%7C_Windows_%7C_Linux-blue.svg?mode=dark"><img src="https://shieldcn.dev/badge/platforms-macOS_%7C_Windows_%7C_Linux-blue.svg?mode=light" alt="macOS, Windows, Linux"></picture>
 
-**Let your AI agent shop at [nemlig.com](https://www.nemlig.com), [BilkaToGo](https://www.bilkatogo.dk) and [REMA 1000](https://shop.rema1000.dk).**<br>
+**Let your AI agent shop at [nemlig.com](https://www.nemlig.com), [BilkaToGo](https://www.bilkatogo.dk) and [REMA 1000](https://shop.rema1000.dk) and [Netto](https://netto.dk/netto-plus/).**<br>
 An MCP server for Claude, ChatGPT, Grok, Codex or any other agent. It reads the offers, plans the week on your budget and fills the cheapest cart. You pay.
 
 **[Install →](#install)** · [handlemcp.dk](https://handlemcp.dk)
@@ -30,7 +30,7 @@ An MCP server for Claude, ChatGPT, Grok, Codex or any other agent. It reads the 
 
 1. **Plan.** Give your agent a budget. It reads this week's offers and the recipes, and plans the meals around them.
 2. **Compare.** It prices the whole list in every store: pack sizes, offers, delivery fee and minimum order.
-3. **Fill.** It fills the cheapest store's cart with your login. Only the cart. (At REMA 1000: your shopping list "handle-mcp".)
+3. **Fill.** It fills the cheapest store's cart with your login. Only the cart. (At REMA 1000: your shopping list "handle-mcp". At Netto: your shared Netto+ list.)
 4. **Pay.** You open the store, check the cart, pick a delivery or pickup time and pay.
 
 Taste, budget and meal rules live in your own prompt or skill. The server finds and counts. [Build your own skill](docs/skills.md).
@@ -40,7 +40,7 @@ Taste, budget and meal rules live in your own prompt or skill. The server finds 
 - macOS, Linux or Windows (x64). Windows on ARM is not supported yet: a dependency (`cryptography`) has no ready-made build for it.
 - [uv](https://docs.astral.sh/uv/). It fetches Python 3.12+ if you do not have it.
 - An MCP client, Grok, Claude Code, Claude Desktop or Codex etc.
-- An account at nemlig.com or BilkaToGo with home delivery to your address, or at REMA 1000 (Køb & Hent or shopping in the store yourself).
+- An account at nemlig.com or BilkaToGo with home delivery to your address, at REMA 1000 (Køb & Hent or shopping in the store yourself), or a Netto+ profile (shopping in the store yourself).
 
 ## Install
 
@@ -57,25 +57,25 @@ Then ask:
 - *"What is on offer this week? Any free gifts?"*
 - *"Which delivery times are cheapest tomorrow?"*
 
-Other stores, Claude Desktop, headless machines and AI agents (`--from-env`): [setup](docs/setup.md). nemlig's offers and REMA 1000's search work with no login. No terminal? [Join the waitlist](https://handlemcp.dk).
+Other stores, Claude Desktop, headless machines and AI agents (`--from-env`): [setup](docs/setup.md). nemlig's offers, REMA 1000's and Netto's search work with no login. Netto login: `uvx handle-mcp@latest login netto --app`. No terminal? [Join the waitlist](https://handlemcp.dk).
 
 ## Tools
 
-| Tool | Writes? | nemlig | BilkaToGo | REMA 1000 | What |
-|---|---|:-:|:-:|:-:|---|
-| `search_products` | no | ✓ | ✓ | ✓ | Price, price per kg/l, offers |
-| `search_recipes` | no | ✓ |  | ✓ | The store's recipes by dish |
-| `list_recipes` | no | ✓ | ✓ | ✓ | Featured recipes (BilkaToGo: the week's madplan, REMA 1000: from the leaflet), by tag (nemlig, REMA 1000) or by category, a page at a time; `madplan` is the store's own week plans |
-| `get_recipe` | no | ✓ | ✓ | ✓ | The products to buy for a recipe, for any number of persons (nemlig) |
-| `list_offers` | no | ✓ | ✓ | ✓ | This week's offers and free gifts, also per category |
-| `get_nutrition` | no | ✓ | ✓ | ✓ | Nutrition per 100 g/ml from the label |
-| `compare_basket` | no | ✓ | ✓ | ✓ | Prices a list in every store, fees included, cheapest first |
-| `get_cart` | no | ✓ | ✓ | ✓ | Cart lines, fees, total, in one store or every store |
-| `set_cart_quantities` | **yes** | ✓ | ✓ | ✓ | Sets quantities in the cart (REMA 1000: the list "handle-mcp"). Nothing else |
-| `add_recipe_to_cart` | **yes** | ✓ | ✓ | ✓ | Puts a recipe's products in the cart, after your yes. Nothing else |
-| `get_delivery_info` | no | ✓ | ✓ | ✓ | Chosen time, fees |
-| `list_delivery_slots` | no | ✓ | ✓ | ✓ | Free times, cheapest first (REMA 1000: Køb & Hent times) |
-| `get_orders` / `get_order` | no | ✓ | ✓ |  | What you usually buy |
+| Tool | Writes? | nemlig | BilkaToGo | REMA 1000 | Netto | What |
+|---|---|:-:|:-:|:-:|:-:|---|
+| `search_products` | no | ✓ | ✓ | ✓ | ✓ | Price, price per kg/l, offers |
+| `search_recipes` | no | ✓ |  | ✓ |  | The store's recipes by dish |
+| `list_recipes` | no | ✓ | ✓ | ✓ |  | Featured recipes (BilkaToGo: the week's madplan, REMA 1000: from the leaflet), by tag (nemlig, REMA 1000) or by category, a page at a time; `madplan` is the store's own week plans |
+| `get_recipe` | no | ✓ | ✓ | ✓ |  | The products to buy for a recipe, for any number of persons (nemlig) |
+| `list_offers` | no | ✓ | ✓ | ✓ | ✓ | This week's offers and free gifts, also per category |
+| `get_nutrition` | no | ✓ | ✓ | ✓ |  | Nutrition per 100 g/ml from the label |
+| `compare_basket` | no | ✓ | ✓ | ✓ | ✓ | Prices a list in every store, fees included, cheapest first |
+| `get_cart` | no | ✓ | ✓ | ✓ | ✓ | Cart lines, fees, total, in one store or every store |
+| `set_cart_quantities` | **yes** | ✓ | ✓ | ✓ | ✓ | Sets quantities in the cart (REMA 1000: the list "handle-mcp"). Nothing else |
+| `add_recipe_to_cart` | **yes** | ✓ | ✓ | ✓ |  | Puts a recipe's products in the cart, after your yes. Nothing else |
+| `get_delivery_info` | no | ✓ | ✓ | ✓ | ✓ | Chosen time, fees |
+| `list_delivery_slots` | no | ✓ | ✓ | ✓ |  | Free times, cheapest first (REMA 1000: Køb & Hent times) |
+| `get_orders` / `get_order` | no | ✓ | ✓ |  | ✓ | What you usually buy (Netto: your digital receipts) |
 
 Full arguments and fields: [docs/tools.md](docs/tools.md).
 

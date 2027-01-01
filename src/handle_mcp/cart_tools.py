@@ -60,7 +60,9 @@ Quantities = Annotated[
 async def get_cart(
     store: Annotated[
         str | None,
-        Field(description='One store: "nemlig", "bilkatogo" or "rema1000". Leave out for all.'),
+        Field(
+            description='One store: "nemlig", "bilkatogo", "rema1000" or "netto". Leave out for all.'
+        ),
     ] = None,
 ) -> dict:
     """Show the cart as it is now: lines, fees, total, whether the minimum order is met and `url`, the
@@ -181,8 +183,8 @@ async def get_orders(
     limit: Annotated[int, Field(description="Orders to return, 1-25.")] = 10,
 ) -> dict:
     """List the human's past orders in one store, newest first: id, status, date and total. Use it for
-    "what do we usually buy"; then get_order with an id for the products. nemlig and BilkaToGo;
-    needs a login. Only reads."""
+    "what do we usually buy"; then get_order with an id for the products. nemlig, BilkaToGo and
+    Netto (the digital receipts in Netto+); needs a login. Only reads."""
     limit = max(1, min(limit, MAX_RESULTS))
     return _out({"orders": await _call(store, "orders", limit)})
 
@@ -194,5 +196,5 @@ async def get_order(
 ) -> dict:
     """Show one past order with every product bought: name, product id, count and price. Get the
     id from get_orders first. The product ids work in set_cart_quantities to buy the same again.
-    nemlig and BilkaToGo; needs a login. Only reads."""
+    nemlig, BilkaToGo and Netto (a receipt from Netto+); needs a login. Only reads."""
     return _out(await _call(store, "order", order_id))

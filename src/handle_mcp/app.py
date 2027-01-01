@@ -37,7 +37,9 @@ MAX_DAYS = 14
 MIN_PERSONS, MAX_PERSONS = 2, 12  # nemlig: 2-12
 
 # Arguments many tools share. The description is what the model reads about the argument.
-StoreName = Annotated[str, Field(description='One store: "nemlig", "bilkatogo" or "rema1000".')]
+StoreName = Annotated[
+    str, Field(description='One store: "nemlig", "bilkatogo", "rema1000" or "netto".')
+]
 StoreNames = Annotated[
     list[str] | None,
     Field(description='Stores to ask, e.g. ["nemlig", "rema1000"]. Leave out to ask every store.'),
@@ -55,9 +57,10 @@ ADD = ToolAnnotations(  # add_recipe_to_cart: twice adds twice
 mcp = MCPServer(
     "handle",
     instructions=(
-        "Tools for Danish grocery stores with home delivery. You can search, compare "
-        "baskets, find recipes, list delivery times and change cart quantities. You can never order or pay: the human "
-        "always does that on the store's website. "
+        "Tools for Danish grocery stores. You can search, compare "
+        "baskets, find recipes, list delivery times and change cart quantities. Netto has no "
+        "delivery: its cart is the Netto+ shopping list. You can never order or pay: the human "
+        "always does that in the store or on the store's website. "
         "If the human is new or unsure what to ask, suggest, in their language: 'Vi har "
         "4.000 kr. til mad om måneden. Lav ugens madplan.' Before a meal plan, if you do not "
         "know it yet, ask at most 3 short questions: how many eat (adults, children), what "

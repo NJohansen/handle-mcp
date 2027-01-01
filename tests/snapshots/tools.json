@@ -5,7 +5,7 @@
   "inputSchema": {
    "properties": {
     "store": {
-     "description": "One store: \"nemlig\", \"bilkatogo\" or \"rema1000\".",
+     "description": "One store: \"nemlig\", \"bilkatogo\", \"rema1000\" or \"netto\".",
      "title": "Store",
      "type": "string"
     },
@@ -153,7 +153,7 @@
       }
      ],
      "default": null,
-     "description": "One store: \"nemlig\", \"bilkatogo\" or \"rema1000\". Leave out for all.",
+     "description": "One store: \"nemlig\", \"bilkatogo\", \"rema1000\" or \"netto\". Leave out for all.",
      "title": "Store"
     }
    },
@@ -172,7 +172,7 @@
   "inputSchema": {
    "properties": {
     "store": {
-     "description": "One store: \"nemlig\", \"bilkatogo\" or \"rema1000\".",
+     "description": "One store: \"nemlig\", \"bilkatogo\", \"rema1000\" or \"netto\".",
      "title": "Store",
      "type": "string"
     }
@@ -195,7 +195,7 @@
   "inputSchema": {
    "properties": {
     "store": {
-     "description": "One store: \"nemlig\", \"bilkatogo\" or \"rema1000\".",
+     "description": "One store: \"nemlig\", \"bilkatogo\", \"rema1000\" or \"netto\".",
      "title": "Store",
      "type": "string"
     },
@@ -223,11 +223,11 @@
  },
  {
   "name": "get_order",
-  "description": "Show one past order with every product bought: name, product id, count and price. Get the\nid from get_orders first. The product ids work in set_cart_quantities to buy the same again.\nnemlig and BilkaToGo; needs a login. Only reads.",
+  "description": "Show one past order with every product bought: name, product id, count and price. Get the\nid from get_orders first. The product ids work in set_cart_quantities to buy the same again.\nnemlig, BilkaToGo and Netto (a receipt from Netto+); needs a login. Only reads.",
   "inputSchema": {
    "properties": {
     "store": {
-     "description": "One store: \"nemlig\", \"bilkatogo\" or \"rema1000\".",
+     "description": "One store: \"nemlig\", \"bilkatogo\", \"rema1000\" or \"netto\".",
      "title": "Store",
      "type": "string"
     },
@@ -252,11 +252,11 @@
  },
  {
   "name": "get_orders",
-  "description": "List the human's past orders in one store, newest first: id, status, date and total. Use it for\n\"what do we usually buy\"; then get_order with an id for the products. nemlig and BilkaToGo;\nneeds a login. Only reads.",
+  "description": "List the human's past orders in one store, newest first: id, status, date and total. Use it for\n\"what do we usually buy\"; then get_order with an id for the products. nemlig, BilkaToGo and\nNetto (the digital receipts in Netto+); needs a login. Only reads.",
   "inputSchema": {
    "properties": {
     "store": {
-     "description": "One store: \"nemlig\", \"bilkatogo\" or \"rema1000\".",
+     "description": "One store: \"nemlig\", \"bilkatogo\", \"rema1000\" or \"netto\".",
      "title": "Store",
      "type": "string"
     },
@@ -285,7 +285,7 @@
   "inputSchema": {
    "properties": {
     "store": {
-     "description": "One store: \"nemlig\", \"bilkatogo\" or \"rema1000\".",
+     "description": "One store: \"nemlig\", \"bilkatogo\", \"rema1000\" or \"netto\".",
      "title": "Store",
      "type": "string"
     },
@@ -642,7 +642,7 @@
   "inputSchema": {
    "properties": {
     "store": {
-     "description": "One store: \"nemlig\", \"bilkatogo\" or \"rema1000\".",
+     "description": "One store: \"nemlig\", \"bilkatogo\", \"rema1000\" or \"netto\".",
      "title": "Store",
      "type": "string"
     },
